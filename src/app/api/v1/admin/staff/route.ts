@@ -4,7 +4,7 @@ import { verifyApiPermission, recordAuditLog, ROLE_PERMISSIONS, type UserRole } 
 import { createServiceSupabaseClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/db/store";
 import { sendEmail } from "@/lib/email/mailer";
-import { BUSINESS_CONFIG } from "@/config/business";
+import { BUSINESS_CONFIG, getAdminLoginUrl } from "@/config/business";
 import { escapeHtml } from "@/lib/security/sanitize";
 
 const STAFF_ROLES = (Object.keys(ROLE_PERMISSIONS) as UserRole[]).filter((r) => r !== "customer");
@@ -166,7 +166,7 @@ export async function POST(req: NextRequest) {
         return errorResponse("NOT_FOUND", "Staff member not found", 404);
       }
 
-      const adminUrl = process.env.ADMIN_URL || process.env.NEXT_PUBLIC_ADMIN_URL || BUSINESS_CONFIG.brand.adminUrl;
+      const adminUrl = getAdminLoginUrl(process.env.ADMIN_URL || process.env.NEXT_PUBLIC_ADMIN_URL);
 
       if (isSupabaseConfigured()) {
         try {
@@ -232,7 +232,7 @@ export async function POST(req: NextRequest) {
       createdAt: new Date().toISOString(),
     };
 
-    const adminUrl = process.env.ADMIN_URL || process.env.NEXT_PUBLIC_ADMIN_URL || "http://localhost:3002";
+    const adminUrl = getAdminLoginUrl(process.env.ADMIN_URL || process.env.NEXT_PUBLIC_ADMIN_URL);
 
     if (isSupabaseConfigured()) {
       try {

@@ -14,6 +14,16 @@ export interface AdminAuthResult {
   factorId?: string;
 }
 
+function getAdminOrigin(): string {
+  return (
+    process.env.NEXT_PUBLIC_ADMIN_URL ??
+    process.env.NEXT_PUBLIC_SITE_URL ??
+    (process.env.NODE_ENV === "production"
+      ? "https://aurevia-premium-rentals-admin-chi.vercel.app"
+      : "http://localhost:3002")
+  ).replace(/\/+$/, "");
+}
+
 export async function adminSignInWithPasswordAction(
   email: string,
   pass: string
@@ -150,7 +160,7 @@ export async function adminSignInWithGoogleAction(): Promise<AdminAuthResult> {
     const cookieStore = await cookies();
     const supabase = createClient(cookieStore);
 
-    const origin = process.env.NEXT_PUBLIC_SITE_URL ?? process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3002";
+    const origin = getAdminOrigin();
 
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider: "google",
@@ -237,7 +247,7 @@ export async function adminRequestPasswordResetAction(email: string): Promise<Ad
   try {
     const cookieStore = await cookies();
     const supabase = createClient(cookieStore);
-    const origin = process.env.NEXT_PUBLIC_ADMIN_URL ?? process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3002";
+    const origin = getAdminOrigin();
 
     await supabase.auth.resetPasswordForEmail(cleanEmail, {
       redirectTo: `${origin}/auth/callback?next=/profile`,

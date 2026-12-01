@@ -14,13 +14,15 @@ import {
   MessageCircle,
 } from "lucide-react";
 import { Logo } from "@/components/ui/Logo";
+import { getAdminLoginUrl } from "@/config/business";
 
 export default function Footer() {
-  const adminUrl =
+  const adminBaseOverride =
     process.env.NEXT_PUBLIC_ADMIN_URL ||
     (typeof window !== "undefined" && window.location.hostname.includes("localhost")
       ? "http://localhost:3002"
-      : "https://aurevia-admin.vercel.app");
+      : undefined);
+  const adminUrl = getAdminLoginUrl(adminBaseOverride);
 
   const whatsappUrl = `https://wa.me/919686909048?text=${encodeURIComponent(
     "Hello Prem sir, Greetings! 👋✨\n\nI would like to enquire about equipment availability and book gear from AUREVIA Premium Rentals:\n\n🎬 *Project / Shoot Type:*\n📅 *Pickup Date:*\n🔄 *Return Date:*\n📍 *Location:*\n\n📷 *Requested Equipment:*\n• Camera Body / Lenses:\n\nCould you please share the quote and confirm reservation? Thank you! 🙏"

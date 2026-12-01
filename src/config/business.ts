@@ -12,7 +12,7 @@ export const BUSINESS_CONFIG = {
     founder: "Prem Mundargi",
     technicalLead: "Sachin",
     siteUrl: process.env.NEXT_PUBLIC_SITE_URL || "https://aurevia-premium-rentals.vercel.app",
-    adminUrl: process.env.NEXT_PUBLIC_ADMIN_URL || "https://aurevia-admin.vercel.app",
+    adminUrl: process.env.NEXT_PUBLIC_ADMIN_URL || "https://aurevia-premium-rentals-admin-chi.vercel.app",
   },
 
   contact: {
@@ -101,6 +101,11 @@ export const BUSINESS_CONFIG = {
     partialRefundPercent: 50,
   },
 } as const;
+
+export function getAdminLoginUrl(baseOverride?: string): string {
+  const base = (baseOverride || BUSINESS_CONFIG.brand.adminUrl).replace(/\/+$/, "");
+  return base.endsWith("/admin-login") ? base : `${base}/admin-login`;
+}
 
 export function buildWhatsAppUrl(message: string): string {
   return `https://wa.me/${BUSINESS_CONFIG.contact.whatsappNumber}?text=${encodeURIComponent(message)}`;
