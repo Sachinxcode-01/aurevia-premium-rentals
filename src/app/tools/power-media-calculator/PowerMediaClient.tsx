@@ -10,6 +10,8 @@ import {
   BatterySpec,
   MediaCardSpec,
 } from "@/lib/data/cine-calculator-data";
+import { calculatePowerAndMedia } from "@/lib/utils/power-media-calculator";
+import { formatINR } from "@/lib/utils/currency";
 import {
   Zap,
   HardDrive,
@@ -56,72 +58,27 @@ export default function PowerMediaClient() {
 
   // Calculations
   const metrics = useMemo(() => {
-    // 1. Total Rig Power Draw (Watts)
-    let totalWatts = selectedCamera.averagePowerDrawWatts;
-    if (hasOnboardMonitor) totalWatts += 15;
-    if (hasWirelessVideo) totalWatts += 12;
-    if (hasWirelessFocus) totalWatts += 8;
-    if (hasLensMotors) totalWatts += 10;
+    let accessoryWatts = 0;
+    if (hasOnboardMonitor) accessoryWatts += 15;
+    if (hasWirelessVideo) accessoryWatts += 12;
+    if (hasWirelessFocus) accessoryWatts += 8;
+    if (hasLensMotors) accessoryWatts += 10;
 
-    // 2. Total Daily Energy Required (Watt-hours)
-    // Daily active energy = TotalWatts * shootingHoursPerDay
-    const dailyEnergyWh = totalWatts * shootingHoursPerDay;
-    // With 20% safety factor (cold weather, stand-by standby drain)
-    const dailyEnergyWithBufferWh = dailyEnergyWh * 1.2;
-
-    // Battery runtime per single battery (Hours)
-    const runtimePerBatteryHours = selectedBattery.capacityWh / totalWatts;
-    const runtimePerBatteryMinutes = Math.round(runtimePerBatteryHours * 60);
-
-    // Required Batteries per day to cover full shoot with safety buffer
-    const batteriesNeededPerDay = Math.ceil(dailyEnergyWithBufferWh / selectedBattery.capacityWh);
-
-    // 3. Storage and Data Calculations
-    // Frame rate multiplier (24fps is baseline 1.0x)
-    const fpsMultiplier = frameRate / 24;
-    // Effective bitrate MB/s
-    const effectiveBitrateMBps = activeCodec.bitrateMBpsAt24fps * fpsMultiplier;
-    
-    // Total Rolling Time in Hours per day = shootingHoursPerDay * (rollingRatioPercent / 100)
-    const dailyRollingHours = shootingHoursPerDay * (rollingRatioPercent / 100);
-    const dailyRollingSeconds = dailyRollingHours * 3600;
-
-    // Total Daily Data in Gigabytes (GB)
-    const totalDailyDataMB = effectiveBitrateMBps * dailyRollingSeconds;
-    const totalDailyDataGB = totalDailyDataMB / 1024;
-    const totalDailyDataTB = totalDailyDataGB / 1024;
-
-    // Media Card record time per single card (Minutes)
-    const recordTimePerCardMinutes = Math.round((selectedMediaCard.capacityGB * 1024) / (effectiveBitrateMBps * 60));
-
-    // Media Cards needed per day (with 1 spare backup rotation card)
-    const cardsNeededPerDay = Math.max(2, Math.ceil(totalDailyDataGB / selectedMediaCard.capacityGB) + 1);
-
-    // Multi-day totals
-    const totalShootDataTB = totalDailyDataTB * multiDayCount;
-
-    // Cost estimation for accessories
-    const batteryDailyCost = batteriesNeededPerDay * selectedBattery.pricePerDay;
-    const mediaDailyCost = cardsNeededPerDay * selectedMediaCard.pricePerDay;
-
-    return {
-      totalWatts,
-      dailyEnergyWh: Math.round(dailyEnergyWh),
-      dailyEnergyWithBufferWh: Math.round(dailyEnergyWithBufferWh),
-      runtimePerBatteryHours: runtimePerBatteryHours.toFixed(1),
-      runtimePerBatteryMinutes,
-      batteriesNeededPerDay,
-      effectiveBitrateMBps: effectiveBitrateMBps.toFixed(1),
-      dailyRollingHours: dailyRollingHours.toFixed(1),
-      totalDailyDataGB: Math.round(totalDailyDataGB),
-      totalDailyDataTB: totalDailyDataTB.toFixed(2),
-      recordTimePerCardMinutes,
-      cardsNeededPerDay,
-      totalShootDataTB: totalShootDataTB.toFixed(2),
-      batteryDailyCost,
-      mediaDailyCost,
-      totalAccessoryDailyCost: batteryDailyCost + mediaDailyCost,
-    };
+    return calculatePowerAndMedia({
+      cameraPowerWatts: selectedCamera.averagePowerDrawWatts,
+      accessoryWatts,
+      shootingHoursPerDay,
+      rollingRatioPercent,
+      multiDayCount,
+      batteryCapacityWh: selectedBattery.capacityWh,
+      batteryPricePerDay: selectedBattery.pricePerDay,
+      conversionEfficiency: 0.9,
+      safetyMarginPercent: 20,
+      bitrateMBpsAt24fps: activeCodec.bitrateMBpsAt24fps,
+      frameRate,
+      mediaCapacityGB: selectedMediaCard.capacityGB,
+      mediaPricePerDay: selectedMediaCard.pricePerDay,
+    });
   }, [
     selectedCamera,
     activeCodec,
@@ -191,11 +148,10 @@ export default function PowerMediaClient() {
                 <button
                   key={cam.id}
                   onClick={() => handleCameraChange(cam)}
-                  className={`p-2.5 rounded-xl text-left border text-xs transition-all ${
-                    selectedCamera.id === cam.id
+                  className={`p-2.5 rounded-xl text-left border text-xs transition-all ${selectedCamera.id === cam.id
                       ? "border-amber-400 bg-amber-400/10 text-white font-bold shadow-md shadow-amber-400/10"
                       : "border-white/10 bg-neutral-950/60 text-neutral-400 hover:text-white"
-                  }`}
+                    }`}
                 >
                   <p className="font-bold truncate text-white">{cam.name}</p>
                   <p className="text-[10px] font-mono text-neutral-400">{cam.averagePowerDrawWatts}W Draw</p>
@@ -219,11 +175,10 @@ export default function PowerMediaClient() {
                 <button
                   key={codec.id}
                   onClick={() => setSelectedCodecId(codec.id)}
-                  className={`w-full p-3 rounded-xl text-left border text-xs transition-all ${
-                    activeCodec.id === codec.id
+                  className={`w-full p-3 rounded-xl text-left border text-xs transition-all ${activeCodec.id === codec.id
                       ? "border-cyan-400 bg-cyan-400/10 text-white font-bold"
                       : "border-white/10 bg-neutral-950/60 text-neutral-400 hover:text-white"
-                  }`}
+                    }`}
                 >
                   <div className="flex justify-between items-center">
                     <span className="text-white font-bold">{codec.label}</span>
@@ -245,11 +200,10 @@ export default function PowerMediaClient() {
                   <button
                     key={fps}
                     onClick={() => setFrameRate(fps)}
-                    className={`py-2 rounded-xl text-center text-xs font-mono transition-all ${
-                      frameRate === fps
+                    className={`py-2 rounded-xl text-center text-xs font-mono transition-all ${frameRate === fps
                         ? "bg-cyan-400 text-black font-bold"
                         : "bg-neutral-950 border border-white/10 text-neutral-400 hover:text-white"
-                    }`}
+                      }`}
                   >
                     {fps} FPS
                   </button>
@@ -268,11 +222,10 @@ export default function PowerMediaClient() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <button
                 onClick={() => setHasOnboardMonitor(!hasOnboardMonitor)}
-                className={`p-3 rounded-xl border text-left flex items-center justify-between text-xs transition-all ${
-                  hasOnboardMonitor
+                className={`p-3 rounded-xl border text-left flex items-center justify-between text-xs transition-all ${hasOnboardMonitor
                     ? "border-purple-400 bg-purple-400/10 text-white font-bold"
                     : "border-white/10 bg-neutral-950/60 text-neutral-400"
-                }`}
+                  }`}
               >
                 <div>
                   <p className="text-white">Onboard 7&quot; Monitor (SmallHD / Cine)</p>
@@ -285,11 +238,10 @@ export default function PowerMediaClient() {
 
               <button
                 onClick={() => setHasWirelessVideo(!hasWirelessVideo)}
-                className={`p-3 rounded-xl border text-left flex items-center justify-between text-xs transition-all ${
-                  hasWirelessVideo
+                className={`p-3 rounded-xl border text-left flex items-center justify-between text-xs transition-all ${hasWirelessVideo
                     ? "border-purple-400 bg-purple-400/10 text-white font-bold"
                     : "border-white/10 bg-neutral-950/60 text-neutral-400"
-                }`}
+                  }`}
               >
                 <div>
                   <p className="text-white">Wireless Video TX (Teradek 4K)</p>
@@ -302,11 +254,10 @@ export default function PowerMediaClient() {
 
               <button
                 onClick={() => setHasWirelessFocus(!hasWirelessFocus)}
-                className={`p-3 rounded-xl border text-left flex items-center justify-between text-xs transition-all ${
-                  hasWirelessFocus
+                className={`p-3 rounded-xl border text-left flex items-center justify-between text-xs transition-all ${hasWirelessFocus
                     ? "border-purple-400 bg-purple-400/10 text-white font-bold"
                     : "border-white/10 bg-neutral-950/60 text-neutral-400"
-                }`}
+                  }`}
               >
                 <div>
                   <p className="text-white">Wireless Follow Focus (Tilta)</p>
@@ -319,11 +270,10 @@ export default function PowerMediaClient() {
 
               <button
                 onClick={() => setHasLensMotors(!hasLensMotors)}
-                className={`p-3 rounded-xl border text-left flex items-center justify-between text-xs transition-all ${
-                  hasLensMotors
+                className={`p-3 rounded-xl border text-left flex items-center justify-between text-xs transition-all ${hasLensMotors
                     ? "border-purple-400 bg-purple-400/10 text-white font-bold"
                     : "border-white/10 bg-neutral-950/60 text-neutral-400"
-                }`}
+                  }`}
               >
                 <div>
                   <p className="text-white">Lens Zoom / Iris Motors</p>
@@ -398,11 +348,10 @@ export default function PowerMediaClient() {
                   <button
                     key={days}
                     onClick={() => setMultiDayCount(days)}
-                    className={`flex-1 py-1.5 rounded-lg text-xs font-mono transition-all ${
-                      multiDayCount === days
+                    className={`flex-1 py-1.5 rounded-lg text-xs font-mono transition-all ${multiDayCount === days
                         ? "bg-amber-400 text-black font-bold"
                         : "bg-neutral-950 border border-white/10 text-neutral-400 hover:text-white"
-                    }`}
+                      }`}
                   >
                     {days}d
                   </button>
@@ -429,15 +378,14 @@ export default function PowerMediaClient() {
                 <button
                   key={bat.id}
                   onClick={() => setSelectedBattery(bat)}
-                  className={`w-full p-3 rounded-xl text-left border text-xs transition-all ${
-                    selectedBattery.id === bat.id
+                  className={`w-full p-3 rounded-xl text-left border text-xs transition-all ${selectedBattery.id === bat.id
                       ? "border-emerald-400 bg-emerald-400/10 text-white font-bold"
                       : "border-white/10 bg-neutral-950/60 text-neutral-400 hover:text-white"
-                  }`}
+                    }`}
                 >
                   <div className="flex justify-between items-center">
                     <span className="text-white font-bold">{bat.name}</span>
-                    <span className="font-mono text-emerald-400">${bat.pricePerDay}/day</span>
+                    <span className="font-mono text-emerald-400">{formatINR(bat.pricePerDay)}/day</span>
                   </div>
                   <p className="mt-1 text-[10px] text-neutral-400">{bat.description}</p>
                 </button>
@@ -460,15 +408,14 @@ export default function PowerMediaClient() {
                 <button
                   key={card.id}
                   onClick={() => setSelectedMediaCard(card)}
-                  className={`w-full p-3 rounded-xl text-left border text-xs transition-all ${
-                    selectedMediaCard.id === card.id
+                  className={`w-full p-3 rounded-xl text-left border text-xs transition-all ${selectedMediaCard.id === card.id
                       ? "border-purple-400 bg-purple-400/10 text-white font-bold"
                       : "border-white/10 bg-neutral-950/60 text-neutral-400 hover:text-white"
-                  }`}
+                    }`}
                 >
                   <div className="flex justify-between items-center">
                     <span className="text-white font-bold">{card.name}</span>
-                    <span className="font-mono text-purple-400">${card.pricePerDay}/day</span>
+                    <span className="font-mono text-purple-400">{formatINR(card.pricePerDay)}/day</span>
                   </div>
                   <p className="mt-1 text-[10px] text-neutral-400">{card.description}</p>
                 </button>
@@ -497,7 +444,7 @@ export default function PowerMediaClient() {
                   <BatteryCharging className="h-4 w-4 text-emerald-400" />
                   {metrics.batteriesNeededPerDay}x {selectedBattery.name.split(" ")[0]} {selectedBattery.capacityWh}Wh Batteries
                 </span>
-                <span className="text-white font-bold">${metrics.batteryDailyCost}/day</span>
+                <span className="text-white font-bold">{formatINR(metrics.batteryDailyCost)}/day</span>
               </div>
 
               <div className="flex justify-between items-center py-1 border-b border-white/5">
@@ -505,7 +452,7 @@ export default function PowerMediaClient() {
                   <HardDrive className="h-4 w-4 text-purple-400" />
                   {metrics.cardsNeededPerDay}x {selectedMediaCard.name.split(" ")[0]} {selectedMediaCard.capacityGB}GB Cards
                 </span>
-                <span className="text-white font-bold">${metrics.mediaDailyCost}/day</span>
+                <span className="text-white font-bold">{formatINR(metrics.mediaDailyCost)}/day</span>
               </div>
 
               <div className="flex justify-between items-center py-1 border-b border-white/5">
@@ -515,7 +462,7 @@ export default function PowerMediaClient() {
 
               <div className="flex justify-between items-center py-1">
                 <span className="text-neutral-400">Estimated Accessory Daily Rate:</span>
-                <span className="text-amber-400 font-bold text-sm">${metrics.totalAccessoryDailyCost} / day</span>
+                <span className="text-amber-400 font-bold text-sm">{formatINR(metrics.totalAccessoryDailyCost)} / day</span>
               </div>
             </div>
 

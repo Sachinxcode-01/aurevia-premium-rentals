@@ -376,8 +376,8 @@ export default function HomeClient() {
         <div className="absolute inset-0 luxury-spotlight pointer-events-none" />
         <div className="max-w-7xl mx-auto px-6 py-12 md:py-16 grid grid-cols-2 md:grid-cols-4 gap-6 md:gap-8 relative z-10">
           <div className="flex flex-col items-center text-center p-6 rounded-xl bg-white/2 border border-white/5 hover:border-gold-champagne/30 transition-all duration-300 group hover-gold-glow">
-            <span className="serif-heading text-3xl md:text-4xl text-gold-champagne font-light tracking-tight group-hover:text-gold-warm transition-colors text-gold-glow">50+</span>
-            <span className="text-[10px] uppercase tracking-[0.25em] text-muted-gray font-mono font-medium mt-2">L-Series Optics</span>
+            <span className="serif-heading text-3xl md:text-4xl text-gold-champagne font-light tracking-tight group-hover:text-gold-warm transition-colors text-gold-glow">Calibrated</span>
+            <span className="text-[10px] uppercase tracking-[0.25em] text-muted-gray font-mono font-medium mt-2">Cinema Bodies &amp; Optics</span>
           </div>
           <div className="flex flex-col items-center text-center p-6 rounded-xl bg-white/2 border border-white/5 hover:border-gold-champagne/30 transition-all duration-300 group hover-gold-glow">
             <span className="serif-heading text-3xl md:text-4xl text-gold-champagne font-light tracking-tight group-hover:text-gold-warm transition-colors text-gold-glow">100%</span>

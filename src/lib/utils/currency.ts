@@ -1,0 +1,27 @@
+import { BUSINESS_CONFIG } from "@/config/business";
+
+/**
+ * Formats a numeric amount in Indian Rupees (INR) using en-IN grouping.
+ */
+export function formatINR(amount: number, options?: { decimals?: number }): string {
+  const safe = Number.isFinite(amount) ? amount : 0;
+  const decimals = options?.decimals ?? 0;
+  return new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: BUSINESS_CONFIG.pricing.currency,
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  }).format(safe);
+}
+
+/**
+ * Returns today's YYYY-MM-DD date string in the Asia/Kolkata business timezone.
+ */
+export function getTodayIST(): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+}

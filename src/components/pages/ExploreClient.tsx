@@ -47,37 +47,47 @@ function ExplorePageContent() {
 
   // Load products based on filters
   useEffect(() => {
+    let active = true;
     const fetchProducts = async () => {
       setLoading(true);
-      const list = await db.getProducts({
-        search: searchQuery,
-        categorySlug: selectedCategory,
-        brandSlug: selectedBrand,
-      });
-      setProducts(list);
-      setLoading(false);
+          try {
+            const list = await db.getProducts({
+              search: searchQuery,
+              categorySlug: selectedCategory,
+              brandSlug: selectedBrand,
+            });
+        if (!active) return;
+        setProducts(list);
 
-      // Trigger card stagger entrance
-      setTimeout(() => {
-        animate(".gear-card", {
-          opacity: [0, 1],
-          translateY: [25, 0],
-          delay: stagger(80),
-          duration: 700,
-          ease: "easeOutQuad",
-        });
-      }, 50);
+        // Trigger card stagger entrance
+        setTimeout(() => {
+          animate(".gear-card", {
+            opacity: [0, 1],
+            translateY: [25, 0],
+            delay: stagger(80),
+            duration: 700,
+            ease: "easeOutQuad",
+          });
+        }, 50);
 
-      // Update URL query parameters for shareable search & filter links
-      const params = new URLSearchParams();
-      if (searchQuery) params.set("search", searchQuery);
-      if (selectedCategory) params.set("category", selectedCategory);
-      if (selectedBrand) params.set("brand", selectedBrand);
-      const newUrl = params.toString() ? `/explore?${params.toString()}` : "/explore";
-      window.history.replaceState(null, "", newUrl);
+        // Update URL query parameters for shareable search & filter links
+        const params = new URLSearchParams();
+        if (searchQuery) params.set("search", searchQuery);
+        if (selectedCategory) params.set("category", selectedCategory);
+        if (selectedBrand) params.set("brand", selectedBrand);
+        const newUrl = params.toString() ? `/explore?${params.toString()}` : "/explore";
+        window.history.replaceState(null, "", newUrl);
+      } catch (err) {
+        console.error("[ExploreClient] Failed to load products:", err);
+      } finally {
+        if (active) setLoading(false);
+      }
     };
 
     fetchProducts();
+    return () => {
+      active = false;
+    };
   }, [searchQuery, selectedCategory, selectedBrand]);
 
   // Filtered & Sorted products computation
@@ -145,7 +155,7 @@ function ExplorePageContent() {
 
       {/* Main Grid */}
       <div className="max-w-7xl mx-auto px-6 md:px-12 py-10 grid grid-cols-1 lg:grid-cols-4 gap-8">
-        
+
         {/* Filters Sidebar */}
         <div className="space-y-8 lg:col-span-1">
           <div className="glass-panel rounded-lg p-6 border-white/5 space-y-6">
@@ -175,9 +185,8 @@ function ExplorePageContent() {
               <div className="space-y-1.5">
                 <button
                   onClick={() => setSelectedCategory("")}
-                  className={`w-full text-left text-xs py-2 px-3 rounded-lg transition-all duration-300 flex items-center justify-between ${
-                    selectedCategory === "" ? "bg-gold-champagne/15 text-gold-champagne font-semibold border-l-2 border-gold-champagne shadow-sm shadow-gold-champagne/10" : "hover:bg-white/5 text-ivory/80"
-                  }`}
+                  className={`w-full text-left text-xs py-2 px-3 rounded-lg transition-all duration-300 flex items-center justify-between ${selectedCategory === "" ? "bg-gold-champagne/15 text-gold-champagne font-semibold border-l-2 border-gold-champagne shadow-sm shadow-gold-champagne/10" : "hover:bg-white/5 text-ivory/80"
+                    }`}
                 >
                   <span>All Categories</span>
                   <span className="text-[9px] font-mono opacity-60">All</span>
@@ -186,9 +195,8 @@ function ExplorePageContent() {
                   <button
                     key={cat.id}
                     onClick={() => setSelectedCategory(cat.slug)}
-                    className={`w-full text-left text-xs py-2 px-3 rounded-lg transition-all duration-300 flex items-center justify-between ${
-                      selectedCategory === cat.slug ? "bg-gold-champagne/15 text-gold-champagne font-semibold border-l-2 border-gold-champagne shadow-sm shadow-gold-champagne/10" : "hover:bg-white/5 text-ivory/80"
-                    }`}
+                    className={`w-full text-left text-xs py-2 px-3 rounded-lg transition-all duration-300 flex items-center justify-between ${selectedCategory === cat.slug ? "bg-gold-champagne/15 text-gold-champagne font-semibold border-l-2 border-gold-champagne shadow-sm shadow-gold-champagne/10" : "hover:bg-white/5 text-ivory/80"
+                      }`}
                   >
                     <span>{cat.name}</span>
                     {selectedCategory === cat.slug && (
@@ -205,9 +213,8 @@ function ExplorePageContent() {
               <div className="space-y-1.5">
                 <button
                   onClick={() => setSelectedBrand("")}
-                  className={`w-full text-left text-xs py-2 px-3 rounded-lg transition-all duration-300 ${
-                    selectedBrand === "" ? "bg-gold-champagne/15 text-gold-champagne font-semibold border-l-2 border-gold-champagne" : "hover:bg-white/5 text-ivory/80"
-                  }`}
+                  className={`w-full text-left text-xs py-2 px-3 rounded-lg transition-all duration-300 ${selectedBrand === "" ? "bg-gold-champagne/15 text-gold-champagne font-semibold border-l-2 border-gold-champagne" : "hover:bg-white/5 text-ivory/80"
+                    }`}
                 >
                   All Brands
                 </button>
@@ -215,16 +222,15 @@ function ExplorePageContent() {
                   <button
                     key={b.id}
                     onClick={() => setSelectedBrand(b.slug)}
-                    className={`w-full text-left text-xs py-2 px-3 rounded-lg transition-all duration-300 ${
-                      selectedBrand === b.slug ? "bg-gold-champagne/15 text-gold-champagne font-semibold border-l-2 border-gold-champagne" : "hover:bg-white/5 text-ivory/80"
-                    }`}
+                    className={`w-full text-left text-xs py-2 px-3 rounded-lg transition-all duration-300 ${selectedBrand === b.slug ? "bg-gold-champagne/15 text-gold-champagne font-semibold border-l-2 border-gold-champagne" : "hover:bg-white/5 text-ivory/80"
+                      }`}
                   >
                     {b.name}
                   </button>
                 ))}
               </div>
             </div>
-            
+
             {/* Quick Rental Dates configuration */}
             <div className="space-y-3 pt-4 border-t border-white/5">
               <span className="text-[10px] text-muted-gray uppercase font-mono tracking-wider block">Estimated Rental Dates</span>
@@ -272,11 +278,10 @@ function ExplorePageContent() {
               {/* Available Only Toggle */}
               <button
                 onClick={() => setAvailableOnly(!availableOnly)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-mono transition-all flex items-center gap-1.5 cursor-pointer border ${
-                  availableOnly
+                className={`px-3 py-1.5 rounded-lg text-xs font-mono transition-all flex items-center gap-1.5 cursor-pointer border ${availableOnly
                     ? "bg-emerald-950/70 border-emerald-500/40 text-emerald-300"
                     : "bg-white/5 border-white/10 text-muted-gray hover:text-ivory"
-                }`}
+                  }`}
               >
                 <span className={`w-1.5 h-1.5 rounded-full ${availableOnly ? "bg-emerald-400 animate-pulse" : "bg-muted-gray"}`} />
                 Available Now
@@ -353,21 +358,20 @@ function ExplorePageContent() {
                         sizes="(max-width: 767px) 100vw, (max-width: 1023px) 50vw, 33vw"
                         className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
                       />
-                      
+
                       {/* Top Action Triggers */}
                       <div className="absolute top-3 left-3 right-3 flex justify-between z-20">
                         <div className="flex items-center gap-1.5">
                           <span className="text-[8px] font-semibold uppercase tracking-widest text-gold-champagne bg-obsidian/80 backdrop-blur border border-gold-border px-2 py-0.5 rounded">
                             ★ {product.rating}
                           </span>
-                          <span className={`text-[8px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded backdrop-blur border flex items-center gap-1 ${
-                            isAvailable ? "bg-emerald-950/80 text-emerald-300 border-emerald-500/30" : "bg-rose-950/80 text-rose-300 border-rose-500/30"
-                          }`}>
+                          <span className={`text-[8px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded backdrop-blur border flex items-center gap-1 ${isAvailable ? "bg-emerald-950/80 text-emerald-300 border-emerald-500/30" : "bg-rose-950/80 text-rose-300 border-rose-500/30"
+                            }`}>
                             <span className={`w-1 h-1 rounded-full ${isAvailable ? "bg-emerald-400 animate-pulse" : "bg-rose-400"}`} />
                             {isAvailable ? "In Stock" : "Booked"}
                           </span>
                         </div>
-                        
+
                         <div className="flex gap-1.5">
                           <button
                             onClick={() => toggleWishlist(product.id)}
@@ -394,13 +398,13 @@ function ExplorePageContent() {
                           <span>{MOCK_BRANDS.find((b) => b.id === product.brandId)?.name}</span>
                           <span className="text-gold-champagne/80">{MOCK_CATEGORIES.find((c) => c.id === product.categoryId)?.name}</span>
                         </div>
-                        
+
                         <Link href={`/gear/${product.slug}`} className="block">
                           <h3 className="serif-heading text-lg font-light text-ivory group-hover:text-gold-champagne transition-colors duration-300 leading-snug">
                             {product.name}
                           </h3>
                         </Link>
-                        
+
                         {/* Specifications brief */}
                         <div className="grid grid-cols-2 gap-x-2 gap-y-1 pt-2 border-t border-white/5">
                           {Object.entries(product.specs).slice(0, 2).map(([key, val]) => (
@@ -429,16 +433,15 @@ function ExplorePageContent() {
                         <div className="grid grid-cols-2 gap-2">
                           <button
                             onClick={() => toggleCompare(product)}
-                            className={`py-2 text-[9px] font-semibold uppercase tracking-wider rounded-lg border transition flex items-center justify-center gap-1 cursor-pointer ${
-                              isCompared 
-                                ? "bg-gold-champagne/15 border-gold-champagne text-gold-champagne" 
+                            className={`py-2 text-[9px] font-semibold uppercase tracking-wider rounded-lg border transition flex items-center justify-center gap-1 cursor-pointer ${isCompared
+                                ? "bg-gold-champagne/15 border-gold-champagne text-gold-champagne"
                                 : "bg-transparent border-white/10 text-ivory hover:border-gold-champagne hover:text-gold-champagne"
-                            }`}
+                              }`}
                           >
                             <RefreshCw size={10} className={isCompared ? "animate-spin" : ""} />
                             {isCompared ? "Compared" : "Compare"}
                           </button>
-                          
+
                           <button
                             onClick={() => handleBookNow(product)}
                             className="py-2 bg-gold-champagne text-obsidian text-[9px] font-bold uppercase tracking-wider rounded-lg hover:bg-gold-champagne/90 transition flex items-center justify-center gap-1 cursor-pointer shadow-lg shadow-gold-champagne/10"
@@ -538,7 +541,7 @@ function ExplorePageContent() {
       {showCompareDrawer && compareList.length > 0 && (
         <div className="fixed bottom-0 left-0 w-full z-45 bg-rich-black/95 backdrop-blur-md border-t border-gold-border p-4 shadow-2xl animate-slide-up">
           <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
-            
+
             <div className="flex items-center gap-4 w-full md:w-auto overflow-x-auto">
               <div className="text-left font-mono pr-4 border-r border-white/10 hidden sm:block">
                 <span className="text-[9px] uppercase tracking-widest text-gold-champagne block">Gear Comparison</span>
@@ -573,7 +576,7 @@ function ExplorePageContent() {
               >
                 Clear
               </button>
-              
+
               <Link
                 href={{
                   pathname: "/explore/compare",

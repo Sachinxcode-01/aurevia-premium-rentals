@@ -1,40 +1,97 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, CheckCircle } from "lucide-react";
+import { getTodayIST } from "@/lib/utils/currency";
 
 interface AvailabilityCalendarProps {
+  productId?: string;
   productName?: string;
-  bookedDates?: string[]; // e.g. ["2026-08-14", "2026-08-15"]
+  bookedDates?: string[];
   onDateSelect?: (startDate: string, endDate: string) => void;
 }
 
-export default function AvailabilityCalendar({ productName = "Camera Equipment", bookedDates = ["2026-08-14", "2026-08-15", "2026-08-20"], onDateSelect }: AvailabilityCalendarProps) {
-  const [currentMonth, setCurrentMonth] = useState(new Date(2026, 7, 1)); // August 2026
-  const [selectedStart, setSelectedStart] = useState<string | null>("2026-08-18");
-  const [selectedEnd, setSelectedEnd] = useState<string | null>("2026-08-21");
+export default function AvailabilityCalendar({
+  productId,
+  productName = "Camera Equipment",
+  bookedDates = [],
+  onDateSelect,
+}: AvailabilityCalendarProps) {
+  const todayIST = useMemo(() => getTodayIST(), []);
+  const [todayYear, todayMonth] = todayIST.split("-").map(Number);
+
+  const [currentMonth, setCurrentMonth] = useState(
+    () => new Date(todayYear, todayMonth - 1, 1)
+  );
+  const [selectedStart, setSelectedStart] = useState<string | null>(null);
+  const [selectedEnd, setSelectedEnd] = useState<string | null>(null);
+  const [rangeError, setRangeError] = useState<string | null>(null);
+  const [liveCheckStatus, setLiveCheckStatus] = useState<string | null>(null);
 
   const year = currentMonth.getFullYear();
   const month = currentMonth.getMonth();
 
   const monthNames = [
     "January", "February", "March", "April", "May", "June",
-    "July", "August", "September", "October", "November", "December"
+    "July", "August", "September", "October", "November", "December",
   ];
 
   const daysInMonth = new Date(year, month + 1, 0).getDate();
   const firstDayOfWeek = new Date(year, month, 1).getDay();
 
+  const isCurrentOrPastMonth =
+    year < todayYear || (year === todayYear && month <= todayMonth - 1);
+
+  const rangeContainsBookedDate = (startStr: string, endStr: string) => {
+    const startMs = new Date(startStr).getTime();
+    const endMs = new Date(endStr).getTime();
+    return bookedDates.some((bd) => {
+      const bdMs = new Date(bd).getTime();
+      return bdMs >= startMs && bdMs <= endMs;
+    });
+  };
+
+  const verifyRangeLive = async (startStr: string, endStr: string) => {
+    if (!productId) return;
+    try {
+      const res = await fetch(
+        `/api/v1/availability?equipmentId=${encodeURIComponent(productId)}&pickupDate=${encodeURIComponent(startStr)}&returnDate=${encodeURIComponent(endStr)}`
+      );
+      if (res.ok) {
+        const json = await res.json();
+        const available = json?.data?.isAvailable;
+        const availableUnits = json?.data?.availableUnits;
+        if (available === false) {
+          setRangeError(json?.data?.reason || "Selected dates are unavailable in live inventory.");
+          setLiveCheckStatus(null);
+        } else if (typeof availableUnits === "number") {
+          setLiveCheckStatus(`${availableUnits} unit(s) available for selected dates`);
+        }
+      }
+    } catch {
+      // Non-blocking UI hint; authoritative validation happens at order/booking creation
+    }
+  };
+
   const handleDateClick = (dayStr: string) => {
-    if (bookedDates.includes(dayStr)) return;
+    if (dayStr < todayIST || bookedDates.includes(dayStr)) return;
+    setRangeError(null);
+    setLiveCheckStatus(null);
 
     if (!selectedStart || (selectedStart && selectedEnd)) {
       setSelectedStart(dayStr);
       setSelectedEnd(null);
     } else {
-      if (new Date(dayStr) >= new Date(selectedStart)) {
+      if (dayStr >= selectedStart) {
+        if (rangeContainsBookedDate(selectedStart, dayStr)) {
+          setRangeError("Selected range overlaps with booked dates. Please choose another window.");
+          setSelectedStart(dayStr);
+          setSelectedEnd(null);
+          return;
+        }
         setSelectedEnd(dayStr);
         if (onDateSelect) onDateSelect(selectedStart, dayStr);
+        void verifyRangeLive(selectedStart, dayStr);
       } else {
         setSelectedStart(dayStr);
         setSelectedEnd(null);
@@ -45,8 +102,7 @@ export default function AvailabilityCalendar({ productName = "Camera Equipment",
   const isSelected = (dayStr: string) => {
     if (dayStr === selectedStart || dayStr === selectedEnd) return true;
     if (selectedStart && selectedEnd) {
-      const d = new Date(dayStr).getTime();
-      return d >= new Date(selectedStart).getTime() && d <= new Date(selectedEnd).getTime();
+      return dayStr >= selectedStart && dayStr <= selectedEnd;
     }
     return false;
   };
@@ -61,14 +117,17 @@ export default function AvailabilityCalendar({ productName = "Camera Equipment",
               Live Availability Grid
             </h4>
             <p className="text-[10px] text-gray-400 font-sans">
-              Select dates to check vault availability for {productName}
+              Select dates (IST) to check vault availability for {productName}
             </p>
           </div>
         </div>
         <div className="flex items-center gap-1">
           <button
+            type="button"
+            disabled={isCurrentOrPastMonth}
             onClick={() => setCurrentMonth(new Date(year, month - 1, 1))}
-            className="p-1.5 hover:bg-white/10 rounded text-gray-400 hover:text-white transition"
+            className="p-1.5 hover:bg-white/10 rounded text-gray-400 hover:text-white transition disabled:opacity-30 disabled:cursor-not-allowed"
+            aria-label="Previous month"
           >
             <ChevronLeft size={16} />
           </button>
@@ -76,8 +135,10 @@ export default function AvailabilityCalendar({ productName = "Camera Equipment",
             {monthNames[month]} {year}
           </span>
           <button
+            type="button"
             onClick={() => setCurrentMonth(new Date(year, month + 1, 1))}
             className="p-1.5 hover:bg-white/10 rounded text-gray-400 hover:text-white transition"
+            aria-label="Next month"
           >
             <ChevronRight size={16} />
           </button>
@@ -115,36 +176,48 @@ export default function AvailabilityCalendar({ productName = "Camera Equipment",
         {Array.from({ length: daysInMonth }).map((_, i) => {
           const dayNum = i + 1;
           const dayStr = `${year}-${String(month + 1).padStart(2, "0")}-${String(dayNum).padStart(2, "0")}`;
+          const isPast = dayStr < todayIST;
           const isBooked = bookedDates.includes(dayStr);
+          const isDisabled = isPast || isBooked;
           const active = isSelected(dayStr);
 
           return (
             <button
               key={dayStr}
-              disabled={isBooked}
+              type="button"
+              disabled={isDisabled}
               onClick={() => handleDateClick(dayStr)}
-              className={`h-9 rounded-lg font-mono text-xs flex flex-col items-center justify-center transition relative ${
+              className={`h-9 rounded-lg flex items-center justify-center text-xs transition relative ${
                 isBooked
-                  ? "bg-rose-500/10 text-rose-400 border border-rose-500/20 cursor-not-allowed line-through"
+                  ? "bg-rose-500/15 text-rose-400/70 line-through cursor-not-allowed"
+                  : isPast
+                  ? "text-gray-600/40 cursor-not-allowed"
                   : active
-                  ? "bg-gold-champagne text-black font-bold border border-gold-champagne shadow-lg shadow-gold-champagne/20"
-                  : "bg-white/3 text-gray-200 border border-white/5 hover:border-gold-champagne/50 hover:bg-gold-champagne/10"
+                  ? "bg-gold-champagne text-obsidian font-bold shadow-lg"
+                  : "hover:bg-white/10 text-gray-300"
               }`}
             >
-              <span>{dayNum}</span>
-              {active && <span className="h-1 w-1 bg-black rounded-full absolute bottom-1"></span>}
+              {dayNum}
             </button>
           );
         })}
       </div>
 
+      {rangeError && (
+        <div className="text-[11px] font-mono text-rose-400 bg-rose-500/10 border border-rose-500/20 rounded-lg px-3 py-2">
+          {rangeError}
+        </div>
+      )}
+
       {selectedStart && (
-        <div className="p-3 bg-gold-champagne/10 border border-gold-champagne/20 rounded-lg flex items-center justify-between text-xs">
-          <div className="flex items-center gap-2 text-white">
-            <CheckCircle size={14} className="text-gold-champagne" />
-            <span>Selected Range: <strong>{selectedStart}</strong> {selectedEnd ? `→ ${selectedEnd}` : "(Select End Date)"}</span>
+        <div className="flex items-center justify-between pt-2 border-t border-white/10 text-xs font-mono">
+          <div className="flex items-center gap-2 text-emerald-400">
+            <CheckCircle size={14} />
+            <span>
+              {selectedStart} {selectedEnd ? `→ ${selectedEnd}` : "(Select return date)"}
+            </span>
           </div>
-          <span className="text-[10px] text-gold-champagne font-mono uppercase font-bold">Available</span>
+          {liveCheckStatus && <span className="text-[10px] text-gold-champagne">{liveCheckStatus}</span>}
         </div>
       )}
     </div>

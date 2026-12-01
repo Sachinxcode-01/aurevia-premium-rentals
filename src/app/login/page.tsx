@@ -22,14 +22,14 @@ function LoginPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  const [email, setEmail]       = useState("");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [showPw, setShowPw]     = useState(false);
-  const [loading, setLoading]   = useState(false);
-  const [success, setSuccess]   = useState(false);
+  const [showPw, setShowPw] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [success, setSuccess] = useState(false);
   const [needsVerif, setNeedsVerif] = useState(false);
-  const [resending, setResending]   = useState(false);
-  const [resent, setResent]         = useState(false);
+  const [resending, setResending] = useState(false);
+  const [resent, setResent] = useState(false);
   const [mfaFactorId, setMfaFactorId] = useState("");
   const [showMFA, setShowMFA] = useState(false);
 
@@ -63,8 +63,11 @@ function LoginPageContent() {
       setSuccess(true);
       toast.success("Welcome back to AUREVIA.");
       setTimeout(() => {
-        const dest = redirectPath || "/dashboard";
-        router.push(dest);
+        const safeRedirect =
+          redirectPath.startsWith("/") && !redirectPath.startsWith("//")
+            ? redirectPath
+            : "/dashboard";
+        router.push(safeRedirect);
       }, 800);
     } else {
       if (result.needsVerification) {
@@ -97,7 +100,7 @@ function LoginPageContent() {
 
       {/* Background decoration */}
       <div className="fixed inset-0 pointer-events-none overflow-hidden">
-        <div className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] rounded-full bg-gold-champagne/3 blur-[120px]" />
+        <div className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-150 h-150 rounded-full bg-gold-champagne/3 blur-[120px]" />
       </div>
 
       <div className="flex-1 flex items-center justify-center px-6 pt-36 pb-12 relative">

@@ -25,13 +25,16 @@ export default function GearClientDetails({ product }: GearClientDetailsProps) {
 
   const [activeImage, setActiveImage] = useState(product.imagePrimary);
   const [relatedGear, setRelatedGear] = useState<Product[]>([]);
-  const [isFavorite, setIsFavorite] = useState(() => {
-    if (typeof window !== "undefined") {
+  const [isFavorite, setIsFavorite] = useState(false);
+
+  useEffect(() => {
+    try {
       const favorites = JSON.parse(localStorage.getItem("favorites") || "[]") as string[];
-      return favorites.includes(product.id);
+      setIsFavorite(favorites.includes(product.id));
+    } catch {
+      setIsFavorite(false);
     }
-    return false;
-  });
+  }, [product.id]);
 
   // Reservation Form State with dynamic default dates
   const [startDate, setStartDate] = useState(getTomorrowDate(1));

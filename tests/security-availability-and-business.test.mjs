@@ -5,6 +5,7 @@ import { checkProductAvailability, datesOverlap } from "../src/lib/services/avai
 import { escapeHtml, isSafeIdentifier } from "../src/lib/security/sanitize.ts";
 import { BUSINESS_CONFIG, isServiceableCity } from "../src/config/business.ts";
 import { calculateOpticalSpecs } from "../src/lib/utils/optical-calculator.ts";
+import { calculatePowerAndMedia } from "../src/lib/utils/power-media-calculator.ts";
 
 describe("Security Sanitization & Identifier Validation", () => {
   test("escapeHtml neutralizes script tags and attributes", () => {
@@ -94,5 +95,54 @@ describe("Optical & Sensor Calculator Accuracy", () => {
     assert.equal(result.equivalentFocalLengthMm, 35);
     assert.ok(result.horizontalFovDeg > 54 && result.horizontalFovDeg < 55);
     assert.equal(result.hasVignetting, false);
+  });
+
+  test("widens horizontal FOV for 2.0x anamorphic squeeze: 2 * atan((W * squeeze) / (2 * f))", () => {
+    const ffSensor = {
+      id: "ff-test",
+      brand: "Canon",
+      name: "Full Frame",
+      sensorName: "35mm Full Frame",
+      sensorWidthMm: 36.0,
+      sensorHeightMm: 24.0,
+      nativeResolution: "8192x4320",
+      mount: "RF",
+      baseIso: "800",
+      dynamicRangeStops: "14+",
+    };
+    const spherical = calculateOpticalSpecs(ffSensor, 50, 1.0, 2.8, 3.0, 43.3);
+    const anamorphic = calculateOpticalSpecs(ffSensor, 50, 2.0, 2.8, 3.0, 43.3);
+    assert.ok(anamorphic.horizontalFovDeg > spherical.horizontalFovDeg);
+    // 2 * atan((36 * 2) / (2 * 50)) = 2 * atan(0.72) ~= 71.5 deg
+    assert.ok(anamorphic.horizontalFovDeg > 71 && anamorphic.horizontalFovDeg < 72);
+  });
+});
+
+describe("Power & Media Calculator Accuracy", () => {
+  test("accounts for conversion efficiency, safety margin, and decimal vs binary storage", () => {
+    const metrics = calculatePowerAndMedia({
+      cameraPowerWatts: 90,
+      accessoryWatts: 0,
+      shootingHoursPerDay: 10,
+      rollingRatioPercent: 50,
+      multiDayCount: 1,
+      batteryCapacityWh: 150,
+      batteryPricePerDay: 499,
+      conversionEfficiency: 0.9,
+      safetyMarginPercent: 20,
+      bitrateMBpsAt24fps: 100,
+      frameRate: 24,
+      mediaCapacityGB: 1000,
+      mediaPricePerDay: 899,
+    });
+
+    // 90W / 0.9 = 100W effective draw; 10h = 1000Wh; +20% = 1200Wh -> 8x 150Wh batteries
+    assert.equal(metrics.effectiveDrawWatts, 100);
+    assert.equal(metrics.dailyEnergyWh, 1000);
+    assert.equal(metrics.dailyEnergyWithBufferWh, 1200);
+    assert.equal(metrics.batteriesNeededPerDay, 8);
+    // 5h rolling = 18000s * 100MB/s = 1,800,000 MB = 1800 GB decimal, ~1758 GiB binary
+    assert.equal(metrics.totalDailyDataGB, 1800);
+    assert.equal(metrics.totalDailyDataGiB, 1758);
   });
 });

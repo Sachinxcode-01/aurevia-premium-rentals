@@ -28,6 +28,7 @@ import {
   Printer,
 } from "lucide-react";
 import { useCineAudio } from "@/hooks/useCineAudio";
+import { formatINR } from "@/lib/utils/currency";
 
 export default function RigBuilderClient() {
   const { playClick, playLatch } = useCineAudio();
@@ -259,7 +260,7 @@ export default function RigBuilderClient() {
 
         <div className="rounded-xl border border-white/10 bg-neutral-900/80 p-3.5 backdrop-blur">
           <p className="text-[10px] font-mono uppercase tracking-wider text-neutral-400">Rig Rental Rate</p>
-          <p className="mt-1 text-xl font-black text-amber-400 font-mono">${telemetry.totalDailyRate} / day</p>
+          <p className="mt-1 text-xl font-black text-amber-400 font-mono">{formatINR(telemetry.totalDailyRate)} / day</p>
           <p className="text-xs text-neutral-400 font-mono">{telemetry.componentCount} Active Modules</p>
         </div>
 
@@ -467,7 +468,7 @@ export default function RigBuilderClient() {
                   >
                     <div>
                       <p className="text-white font-mono">{acc.name}</p>
-                      <p className="text-[10px] text-neutral-400 font-mono">+{acc.weightGrams}g &middot; ${acc.pricePerDay}/day</p>
+                      <p className="text-[10px] text-neutral-400 font-mono">+{acc.weightGrams}g &middot; {formatINR(acc.pricePerDay)}/day</p>
                     </div>
                     <div className={`h-4 w-4 rounded border flex items-center justify-center ${isChecked ? "border-amber-400 bg-amber-400 text-black font-bold" : "border-white/20"}`}>
                       {isChecked && "✓"}
@@ -531,7 +532,7 @@ export default function RigBuilderClient() {
                   >
                     <div className="flex justify-between items-center">
                       <span className="text-white font-bold">{cam.name}</span>
-                      <span className="font-mono text-amber-400">${cam.pricePerDay}/day</span>
+                      <span className="font-mono text-amber-400">{formatINR(cam.pricePerDay)}/day</span>
                     </div>
                     <p className="mt-1 text-[11px] text-neutral-400 font-sans font-normal">{cam.description}</p>
                     <div className="mt-2 flex gap-3 text-[10px] font-mono text-neutral-300">
@@ -563,7 +564,7 @@ export default function RigBuilderClient() {
                   >
                     <div className="flex justify-between items-center">
                       <span className="text-white font-bold">{lens.name}</span>
-                      <span className="font-mono text-amber-400">${lens.pricePerDay}/day</span>
+                      <span className="font-mono text-amber-400">{formatINR(lens.pricePerDay)}/day</span>
                     </div>
                     <p className="mt-1 text-[11px] text-neutral-400 font-sans font-normal">{lens.description}</p>
                     <div className="mt-2 flex gap-3 text-[10px] font-mono text-neutral-300">
@@ -595,7 +596,7 @@ export default function RigBuilderClient() {
                   >
                     <div className="flex justify-between items-center">
                       <span className="text-white font-bold">{cage.name}</span>
-                      <span className="font-mono text-amber-400">${cage.pricePerDay}/day</span>
+                      <span className="font-mono text-amber-400">{formatINR(cage.pricePerDay)}/day</span>
                     </div>
                     <p className="mt-1 text-[11px] text-neutral-400 font-sans font-normal">{cage.description}</p>
                   </button>
@@ -622,7 +623,7 @@ export default function RigBuilderClient() {
                   >
                     <div className="flex justify-between items-center">
                       <span className="text-white font-bold">{mb.name}</span>
-                      <span className="font-mono text-emerald-400">${mb.pricePerDay}/day</span>
+                      <span className="font-mono text-emerald-400">{formatINR(mb.pricePerDay)}/day</span>
                     </div>
                     <p className="mt-1 text-[11px] text-neutral-400 font-sans font-normal">{mb.description}</p>
                   </button>
@@ -649,7 +650,7 @@ export default function RigBuilderClient() {
                   >
                     <div className="flex justify-between items-center">
                       <span className="text-white font-bold">{ff.name}</span>
-                      <span className="font-mono text-cyan-400">${ff.pricePerDay}/day</span>
+                      <span className="font-mono text-cyan-400">{formatINR(ff.pricePerDay)}/day</span>
                     </div>
                     <p className="mt-1 text-[11px] text-neutral-400 font-sans font-normal">{ff.description}</p>
                   </button>
@@ -676,7 +677,7 @@ export default function RigBuilderClient() {
                   >
                     <div className="flex justify-between items-center">
                       <span className="text-white font-bold">{mon.name}</span>
-                      <span className="font-mono text-cyan-400">${mon.pricePerDay}/day</span>
+                      <span className="font-mono text-cyan-400">{formatINR(mon.pricePerDay)}/day</span>
                     </div>
                     <p className="mt-1 text-[11px] text-neutral-400 font-sans font-normal">{mon.description}</p>
                   </button>
@@ -703,7 +704,7 @@ export default function RigBuilderClient() {
                   >
                     <div className="flex justify-between items-center">
                       <span className="text-white font-bold">{tx.name}</span>
-                      <span className="font-mono text-purple-400">${tx.pricePerDay}/day</span>
+                      <span className="font-mono text-purple-400">{formatINR(tx.pricePerDay)}/day</span>
                     </div>
                     <p className="mt-1 text-[11px] text-neutral-400 font-sans font-normal">{tx.description}</p>
                   </button>
@@ -730,7 +731,7 @@ export default function RigBuilderClient() {
                   >
                     <div className="flex justify-between items-center">
                       <span className="text-white font-bold">{bat.name}</span>
-                      <span className="font-mono text-emerald-400">${bat.pricePerDay}/day</span>
+                      <span className="font-mono text-emerald-400">{formatINR(bat.pricePerDay)}/day</span>
                     </div>
                     <p className="mt-1 text-[11px] text-neutral-400 font-sans font-normal">{bat.description}</p>
                   </button>
@@ -747,7 +748,7 @@ export default function RigBuilderClient() {
                 Configured Custom Rig
               </span>
               <span className="text-base font-black font-mono text-white">
-                ${telemetry.totalDailyRate} <span className="text-xs font-normal text-neutral-400">/ day</span>
+                {formatINR(telemetry.totalDailyRate)} <span className="text-xs font-normal text-neutral-400">/ day</span>
               </span>
             </div>
 

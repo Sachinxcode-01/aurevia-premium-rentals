@@ -32,9 +32,8 @@ export function calculateOpticalSpecs(
   const height = Math.max(1, sensor.sensorHeightMm);
   const diagonal = Math.sqrt(width * width + height * height);
 
-  // Effective optical focal length horizontally when taking anamorphic squeeze into account
-  // 2 * atan( (W / 2) / (f * squeeze) )
-  const hFovRad = 2 * Math.atan((width / 2) / (focalLengthMm * squeezeFactor));
+  // Idealized anamorphic horizontal FOV: 2 * atan((sensorWidth * squeezeFactor) / (2 * focalLength))
+  const hFovRad = 2 * Math.atan((width * squeezeFactor) / (2 * focalLengthMm));
   const horizontalFovDeg = (hFovRad * 180) / Math.PI;
 
   // Vertical FOV is determined purely by physical height and focal length
