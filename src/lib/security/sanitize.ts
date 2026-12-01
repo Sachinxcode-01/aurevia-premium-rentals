@@ -20,3 +20,16 @@ export function isSafeIdentifier(value: unknown): value is string {
   if (typeof value !== "string") return false;
   return /^[a-zA-Z0-9_-]{1,128}$/.test(value.trim());
 }
+
+/**
+ * Sanitizes a cell for CSV export against spreadsheet formula injection (=, +, -, @, tab, CR)
+ * and properly escapes embedded double-quotes per RFC 4180.
+ */
+export function escapeCsvCell(value: unknown): string {
+  let str = String(value ?? "").replace(/[\r\n]+/g, " ");
+  if (/^[=+\-@\t\r]/.test(str)) {
+    str = `'${str}`;
+  }
+  const escaped = str.replace(/"/g, '""');
+  return `"${escaped}"`;
+}

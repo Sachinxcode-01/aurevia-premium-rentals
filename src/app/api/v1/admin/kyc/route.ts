@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { successResponse, errorResponse } from "@/lib/api/response";
-import { verifyApiAuth, recordAuditLog } from "@/lib/auth/rbac";
+import { verifyApiPermission, recordAuditLog } from "@/lib/auth/rbac";
 import { createServiceSupabaseClient } from "@/lib/supabase/server";
 import { realtimeHub } from "@/lib/realtime/realtimeHub";
 
@@ -29,7 +29,7 @@ async function saveKycRegistry(supabase: any, docs: any[]) {
 
 export async function GET(req: NextRequest) {
   try {
-    const { user, response } = await verifyApiAuth(req, ["admin", "staff", "super_admin"]);
+    const { user, response } = await verifyApiPermission(req, "verification.read");
     if (response || !user) return response!;
 
     const { searchParams } = new URL(req.url);
@@ -50,9 +50,6 @@ export async function GET(req: NextRequest) {
 
 export async function PATCH(req: NextRequest) {
   try {
-    const { user, response } = await verifyApiAuth(req, ["admin", "staff", "super_admin"]);
-    if (response || !user) return response!;
-
     const body = await req.json();
     const { id, status, rejectionReason } = body;
 
@@ -60,10 +57,16 @@ export async function PATCH(req: NextRequest) {
       return errorResponse("INVALID_KYC_ACTION", "document id and target status are required", 400);
     }
 
-    const normStatus = status.toLowerCase();
+    const normStatus = String(status).toLowerCase();
     if (!["approved", "rejected", "reupload_required"].includes(normStatus)) {
       return errorResponse("INVALID_KYC_STATUS", `Status '${status}' is invalid for KYC review`, 400);
     }
+
+    const { user, response } = await verifyApiPermission(
+      req,
+      normStatus === "approved" ? "verification.approve" : "verification.reject"
+    );
+    if (response || !user) return response!;
 
     const supabase = await createServiceSupabaseClient();
     const docs = await getKycRegistry(supabase);

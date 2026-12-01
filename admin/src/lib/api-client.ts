@@ -36,7 +36,30 @@ async function fetchAdminApi<T>(endpoint: string, options: RequestInit = {}): Pr
       ...options,
     });
 
-    const json = await res.json();
+    const rawText = await res.text();
+    let json: any = null;
+    try {
+      json = rawText ? JSON.parse(rawText) : null;
+    } catch {
+      return {
+        success: false,
+        error: {
+          code: `HTTP_${res.status}`,
+          message: `Unexpected non-JSON response (${res.status}) from AUREVIA API`,
+        },
+      };
+    }
+
+    if (!res.ok && (!json || json.success !== false)) {
+      return {
+        success: false,
+        error: {
+          code: `HTTP_${res.status}`,
+          message: json?.error?.message || json?.error || `Request failed with status ${res.status}`,
+        },
+      };
+    }
+
     return json;
   } catch (err: any) {
     console.warn("[Admin API] Fetch warning:", err?.message);

@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServiceSupabaseClient } from "@/lib/supabase/server";
 import { sendEmail } from "@/lib/email/mailer";
-import { verifyApiAuth, recordAuditLog } from "@/lib/auth/rbac";
+import { verifyApiPermission, recordAuditLog } from "@/lib/auth/rbac";
 import { realtimeHub } from "@/lib/realtime/realtimeHub";
+import { escapeHtml } from "@/lib/security/sanitize";
 
 export async function GET(req: NextRequest) {
   try {
-    const { user, response } = await verifyApiAuth(req, ["admin", "staff", "super_admin"]);
+    const { user, response } = await verifyApiPermission(req, "support.read");
     if (response || !user) return response!;
 
     const { searchParams } = new URL(req.url);
@@ -43,7 +44,7 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const { user, response } = await verifyApiAuth(req, ["admin", "staff", "super_admin"]);
+    const { user, response } = await verifyApiPermission(req, "support.manage");
     if (response || !user) return response!;
 
     const body = await req.json();
@@ -108,6 +109,10 @@ export async function POST(req: NextRequest) {
     // Send email response to customer via Gmail SMTP
     const targetEnquiry = enquiries[idx];
     const emailSubject = `Re: [${targetEnquiry.referenceNo}] ${targetEnquiry.subject}`;
+    const safeName = escapeHtml(targetEnquiry.customerName);
+    const safeResponseHtml = escapeHtml(responseText).replace(/\n/g, "<br>");
+    const safeRef = escapeHtml(targetEnquiry.referenceNo);
+    const safeOrigMsg = escapeHtml(targetEnquiry.message);
     const html = `
       <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background-color: #f4f4f5; padding: 32px 0;">
         <div style="max-width: 560px; margin: 0 auto; background: #ffffff; border-radius: 8px; border: 1px solid #e4e4e7; overflow: hidden;">
@@ -116,11 +121,11 @@ export async function POST(req: NextRequest) {
             <p style="margin: 4px 0 0; font-size: 10px; color: #71717a; text-transform: uppercase;">Concierge Customer Support</p>
           </div>
           <div style="padding: 32px;">
-            <p style="margin: 0 0 16px; font-size: 14px; font-weight: 600; color: #0a0a0a;">Dear ${targetEnquiry.customerName},</p>
-            <p style="font-size: 14px; line-height: 1.6; color: #3f3f46;">${responseText.replace(/\n/g, "<br>")}</p>
+            <p style="margin: 0 0 16px; font-size: 14px; font-weight: 600; color: #0a0a0a;">Dear ${safeName},</p>
+            <p style="font-size: 14px; line-height: 1.6; color: #3f3f46;">${safeResponseHtml}</p>
             <div style="margin-top: 24px; padding: 16px; background-color: #f4f4f5; border-radius: 6px; font-size: 12px; color: #71717a;">
-              <strong>Original Inquiry (${targetEnquiry.referenceNo}):</strong><br>
-              "${targetEnquiry.message}"
+              <strong>Original Inquiry (${safeRef}):</strong><br>
+              "${safeOrigMsg}"
             </div>
           </div>
           <div style="padding: 20px 32px; border-top: 1px solid #e4e4e7; font-size: 11px; color: #a1a1aa;">
@@ -153,7 +158,7 @@ export async function POST(req: NextRequest) {
 
 export async function PATCH(req: NextRequest) {
   try {
-    const { user, response } = await verifyApiAuth(req, ["admin", "staff", "super_admin"]);
+    const { user, response } = await verifyApiPermission(req, "support.manage");
     if (response || !user) return response!;
 
     const body = await req.json();

@@ -11,7 +11,6 @@ import {
   CreditCard,
   Box,
   FileText,
-  Sparkles,
   CheckCircle2
 } from "lucide-react";
 import { adminApiClient } from "@/lib/api-client";
@@ -62,13 +61,13 @@ export default function AdminActivityPage() {
             cat = "finance";
 
           return {
-            id: l.id ? `AUD-${String(l.id).slice(0, 6).toUpperCase()}` : "AUD-101",
-            actor: l.actor_email || "Super Admin (Prem)",
-            role: l.actor_email?.includes("prem") ? "SUPER_ADMIN" : "ADMIN",
+            id: l.id ? `AUD-${String(l.id).slice(0, 6).toUpperCase()}` : "AUD-LOG",
+            actor: l.actor_email || "System",
+            role: String(l.metadata?.role || l.role || "STAFF").toUpperCase(),
             action: String(l.action || "SYSTEM_ACTION").replace(/\./g, " ").toUpperCase(),
             target: `${l.resource || "Entity"} #${String(l.resource_id || "").slice(0, 8)}`,
-            timestamp: l.created_at ? new Date(l.created_at).toLocaleString("en-IN") : "Recent",
-            ip: l.ip_address || "157.48.12.90",
+            timestamp: l.created_at ? new Date(l.created_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }) : "—",
+            ip: l.ip_address || "—",
             category: cat,
           };
         });
@@ -165,45 +164,6 @@ export default function AdminActivityPage() {
     showToast(`Exported ${logs.length} audit records to JSON.`);
   };
 
-  const simulateAuditEvent = () => {
-    const mockEvents: AuditLog[] = [
-      {
-        id: `AUD-SIM-${Math.floor(1000 + Math.random() * 9000)}`,
-        actor: "prem.mundargi@aurevia.luxury",
-        role: "SUPER_ADMIN",
-        action: "FLEET.CALIBRATION.CERTIFIED",
-        target: "Unit #AV-UNIT-04 (Arri Alexa Mini LF)",
-        timestamp: new Date().toLocaleString("en-IN"),
-        ip: "157.48.12.90",
-        category: "inventory",
-      },
-      {
-        id: `AUD-SIM-${Math.floor(1000 + Math.random() * 9000)}`,
-        actor: "sachin@aurevia.luxury",
-        role: "STAFF",
-        action: "KYC.IDENTITY.VERIFIED",
-        target: "Customer Profile #USR-8492",
-        timestamp: new Date().toLocaleString("en-IN"),
-        ip: "157.48.14.22",
-        category: "kyc",
-      },
-      {
-        id: `AUD-SIM-${Math.floor(1000 + Math.random() * 9000)}`,
-        actor: "system.gateway@aurevia.luxury",
-        role: "SUPER_ADMIN",
-        action: "DEPOSIT.REFUND.SETTLED",
-        target: "Booking #AUR-2026-8819",
-        timestamp: new Date().toLocaleString("en-IN"),
-        ip: "13.235.11.88",
-        category: "finance",
-      },
-    ];
-
-    const pick = mockEvents[Math.floor(Math.random() * mockEvents.length)];
-    setLogs((prev) => [pick, ...prev]);
-    showToast(`Simulated event: ${pick.action}`);
-  };
-
   const getActionBadgeColor = (category: AuditLog["category"]) => {
     switch (category) {
       case "booking":
@@ -245,15 +205,6 @@ export default function AdminActivityPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            onClick={simulateAuditEvent}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#d8b36a]/10 border border-[#d8b36a]/30 text-xs text-[#d8b36a] hover:bg-[#d8b36a]/20 transition cursor-pointer"
-            title="Simulate a real-time event for verification"
-          >
-            <Sparkles size={14} />
-            <span>Simulate Event</span>
-          </button>
-
           <button
             onClick={exportCsv}
             disabled={logs.length === 0}

@@ -84,46 +84,41 @@ export default function AdminReturnsPage() {
           )
           .map((b, idx) => {
             const isReturned = b.status === "returned" || b.status === "completed";
-            const caseId = `PEL-${(b.productName || "OPT").slice(0, 3).toUpperCase()}-${String(100 + idx)}`;
+            const productTitle =
+              b.booking_items?.[0]?.product?.name || b.productName || "Cinema Equipment System";
+            const caseId = `PEL-${productTitle.slice(0, 3).toUpperCase()}-${String(100 + idx)}`;
             return {
               id: caseId,
               bookingId: b.id,
-              customerName: b.customerName || b.userName || "Filmmaker",
-              phone: b.customerPhone || b.userPhone || "+91 98000 00000",
-              equipmentName: b.productName || "Cinema Equipment System",
-              dispatchDate: b.startDate ? new Date(b.startDate).toLocaleDateString("en-IN") : "Active",
-              expectedReturn: b.endDate ? new Date(b.endDate).toLocaleDateString("en-IN") : "Today",
-              securityDeposit: b.securityDeposit || 15000,
+              customerName: b.contact_name || b.customerName || b.userName || "Filmmaker",
+              phone: b.contact_phone || b.customerPhone || b.userPhone || "Not provided",
+              equipmentName: productTitle,
+              dispatchDate: b.start_date || b.startDate ? new Date(b.start_date || b.startDate).toLocaleDateString("en-IN") : "Active",
+              expectedReturn: b.end_date || b.endDate ? new Date(b.end_date || b.endDate).toLocaleDateString("en-IN") : "Today",
+              securityDeposit: Number(b.security_deposit ?? b.securityDeposit ?? 0),
               hoursOverdue: 0,
               status: isReturned ? "SETTLED_CLEARED" : "INSPECTION_PENDING",
-              sensorSanitized: true,
+              sensorSanitized: isReturned,
               physicalCondition: "MINT",
               damageCharge: 0,
               items: [
                 {
                   id: "it-1",
-                  name: `${b.productName || "Cinema"} System Body`,
-                  serialNumber: `SN-${b.id?.slice(-6).toUpperCase() || "778899"}`,
-                  isVerified: true,
+                  name: `${productTitle} Body`,
+                  serialNumber: `SN-${b.id?.slice(-6).toUpperCase() || "PENDING"}`,
+                  isVerified: isReturned,
                 },
                 {
                   id: "it-2",
                   name: "Pelican Air Protective Flight Case",
                   serialNumber: `PEL-${caseId}`,
-                  isVerified: true,
+                  isVerified: isReturned,
                 },
               ],
             };
           });
 
-        if (mappedCases.length > 0) {
-          // Merge unique cases keeping existing fallback details if not covered
-          setCases((prev) => {
-            const existingIds = new Set(mappedCases.map((m) => m.bookingId));
-            const retainedFallback = prev.filter((p) => !existingIds.has(p.bookingId));
-            return [...mappedCases, ...retainedFallback];
-          });
-        }
+        setCases(mappedCases);
       }
     } catch (err) {
       console.warn("Could not merge live bookings into returns:", err);

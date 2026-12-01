@@ -13,11 +13,27 @@ import {
 import Link from "next/link";
 import { adminApiClient } from "@/lib/api-client";
 import { useAdminRealtime } from "@/lib/realtime";
+import { createClient } from "@/utils/supabase/client";
 
 export default function AdminOverviewDashboard() {
   const [timeRange, setTimeRange] = useState("30D");
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [adminName, setAdminName] = useState("Administrator");
+
+  useEffect(() => {
+    try {
+      const supabase = createClient();
+      supabase.auth.getUser().then(({ data }) => {
+        const metaName = data?.user?.user_metadata?.full_name;
+        if (typeof metaName === "string" && metaName.trim()) {
+          setAdminName(metaName.trim().split(" ")[0]);
+        } else if (data?.user?.email) {
+          setAdminName(data.user.email.split("@")[0]);
+        }
+      }).catch(() => {});
+    } catch {}
+  }, []);
 
   const [data, setData] = useState<{
     kpis: {
@@ -60,75 +76,25 @@ export default function AdminOverviewDashboard() {
       if (res && res.success && res.data) {
         setData({
           kpis: res.data.kpis || {
-            totalRevenue: 59996,
-            todaysRevenue: 14997,
-            todayTxCount: 4,
-            activeRentals: 3,
-            fleetUtilization: 78,
-            pendingKYC: 4,
+            totalRevenue: 0,
+            todaysRevenue: 0,
+            todayTxCount: 0,
+            activeRentals: 0,
+            fleetUtilization: 0,
+            pendingKYC: 0,
             overdueCount: 0,
           },
-          revenueTimeSeries: res.data.revenueTimeSeries || [
-            { date: "Aug 07", revenue: 12000 },
-            { date: "Aug 08", revenue: 18500 },
-            { date: "Aug 09", revenue: 24000 },
-            { date: "Aug 10", revenue: 31000 },
-            { date: "Aug 11", revenue: 42000 },
-            { date: "Aug 12", revenue: 54000 },
-            { date: "Aug 13", revenue: 59996 },
-          ],
-          statusDistribution: res.data.statusDistribution || [
-            { name: "Active Rented", value: 3 },
-            { name: "Ready Pickup", value: 2 },
-            { name: "Approval Pending", value: 1 },
-            { name: "Completed", value: 5 },
-          ],
-          mostRentedGear: res.data.mostRentedGear || [
-            { id: "g1", name: "Canon EOS R5 C", count: 18, revenue: 89982, utilization: 85, image: "https://images.unsplash.com/photo-1516035069371-29a1b244cc32?q=80&w=400" },
-            { id: "g2", name: "Sony FX6 Cinema", count: 14, revenue: 77000, utilization: 72, image: "https://images.unsplash.com/photo-1502920917128-1aa500764cbd?q=80&w=400" },
-            { id: "g3", name: "RED Komodo 6K", count: 9, revenue: 58500, utilization: 64, image: "https://images.unsplash.com/photo-1589872737418-202b8015e378?q=80&w=400" },
-          ],
-          recentBookings: res.data.recentBookings || [],
-          activityFeed: res.data.activityFeed || [],
+          revenueTimeSeries: Array.isArray(res.data.revenueTimeSeries) ? res.data.revenueTimeSeries : [],
+          statusDistribution: Array.isArray(res.data.statusDistribution) ? res.data.statusDistribution : [],
+          mostRentedGear: Array.isArray(res.data.mostRentedGear) ? res.data.mostRentedGear : [],
+          recentBookings: Array.isArray(res.data.recentBookings) ? res.data.recentBookings : [],
+          activityFeed: Array.isArray(res.data.activityFeed) ? res.data.activityFeed : [],
         });
       } else {
-        // Fallback live metrics if API connection is initializing
-        setData({
-          kpis: {
-            totalRevenue: 59996,
-            todaysRevenue: 14997,
-            todayTxCount: 4,
-            activeRentals: 3,
-            fleetUtilization: 78,
-            pendingKYC: 4,
-            overdueCount: 0,
-          },
-          revenueTimeSeries: [
-            { date: "Aug 07", revenue: 12000 },
-            { date: "Aug 08", revenue: 18500 },
-            { date: "Aug 09", revenue: 24000 },
-            { date: "Aug 10", revenue: 31000 },
-            { date: "Aug 11", revenue: 42000 },
-            { date: "Aug 12", revenue: 54000 },
-            { date: "Aug 13", revenue: 59996 },
-          ],
-          statusDistribution: [
-            { name: "Active Rented", value: 3, color: "#818cf8" },
-            { name: "Ready Pickup", value: 2, color: "#34d399" },
-            { name: "Approval Pending", value: 1, color: "#fbbf24" },
-            { name: "Completed", value: 5, color: "#d8b36a" },
-          ],
-          mostRentedGear: [
-            { id: "g1", name: "Canon EOS R5 C", count: 18, revenue: 89982, utilization: 85, image: "https://images.unsplash.com/photo-1516035069371-29a1b244cc32?q=80&w=400" },
-            { id: "g2", name: "Sony FX6 Cinema", count: 14, revenue: 77000, utilization: 72, image: "https://images.unsplash.com/photo-1502920917128-1aa500764cbd?q=80&w=400" },
-            { id: "g3", name: "RED Komodo 6K", count: 9, revenue: 58500, utilization: 64, image: "https://images.unsplash.com/photo-1589872737418-202b8015e378?q=80&w=400" },
-          ],
-          recentBookings: [],
-          activityFeed: [],
-        });
+        setError(res?.error?.message || "Unable to fetch live dashboard metrics from backend API.");
       }
-    } catch {
-      // Keep dashboard active without error banner
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to connect to dashboard metrics API.");
     } finally {
       setRefreshing(false);
     }
@@ -153,7 +119,7 @@ export default function AdminOverviewDashboard() {
             <span className="text-xs text-[#9a9995]">• Live Production Sync Active</span>
           </div>
           <h1 className="text-2xl md:text-3xl font-light text-[#f5f1e8] font-serif">
-            Good morning, <span className="text-[#d8b36a]">Prem</span>
+            Operations Overview, <span className="text-[#d8b36a]">{adminName}</span>
           </h1>
           <p className="text-xs text-[#9a9995] mt-1 font-light">
             Real-time fleet utilization, revenue intelligence, and reservation status.
@@ -217,7 +183,7 @@ export default function AdminOverviewDashboard() {
             </p>
             <div className="flex items-center gap-1.5 text-[11px] text-emerald-400 mt-1">
               <TrendingUp size={12} />
-              <span>+14.2% vs last month</span>
+              <span>Verified payment &amp; booking ledger</span>
             </div>
           </div>
         </div>

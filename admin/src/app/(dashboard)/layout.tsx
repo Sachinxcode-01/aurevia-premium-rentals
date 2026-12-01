@@ -12,12 +12,14 @@ import {
 import { motion, AnimatePresence } from "motion/react";
 import { AdminLogo } from "@/components/ui/AdminLogo";
 import { createClient } from "@/utils/supabase/client";
+import { adminApiClient } from "@/lib/api-client";
 
 interface NavItem {
   name: string;
   href: string;
   icon: React.ComponentType<{ size?: number; className?: string }>;
   badge?: string;
+  countKey?: "bookings" | "kyc" | "returns" | "reviews" | "tickets" | "notifications";
   badgeColor?: string;
 }
 
@@ -36,21 +38,21 @@ const NAV_SECTIONS: NavSection[] = [
   {
     title: "OPERATIONS",
     items: [
-      { name: "Bookings", href: "/bookings", icon: CalendarCheck, badge: "12", badgeColor: "bg-blue-500/20 text-blue-400 border-blue-500/30" },
+      { name: "Bookings", href: "/bookings", icon: CalendarCheck, countKey: "bookings", badgeColor: "bg-blue-500/20 text-blue-400 border-blue-500/30" },
       { name: "Fleet Calendar", href: "/calendar", icon: CalendarCheck, badge: "LIVE", badgeColor: "bg-emerald-500/20 text-emerald-400 border-emerald-500/30" },
       { name: "Inventory", href: "/inventory", icon: Camera },
       { name: "Customers", href: "/customers", icon: Users },
-      { name: "KYC Center", href: "/kyc", icon: ShieldAlert, badge: "4", badgeColor: "bg-amber-500/20 text-amber-400 border-amber-500/30" },
-      { name: "Returns", href: "/returns", icon: RotateCcw, badge: "2", badgeColor: "bg-purple-500/20 text-purple-400 border-purple-500/30" },
+      { name: "KYC Center", href: "/kyc", icon: ShieldAlert, countKey: "kyc", badgeColor: "bg-amber-500/20 text-amber-400 border-amber-500/30" },
+      { name: "Returns", href: "/returns", icon: RotateCcw, countKey: "returns", badgeColor: "bg-purple-500/20 text-purple-400 border-purple-500/30" },
     ],
   },
   {
     title: "MARKETING & CMS",
     items: [
       { name: "Website CMS", href: "/cms", icon: Globe, badge: "LIVE", badgeColor: "bg-emerald-500/20 text-emerald-400 border-emerald-500/30" },
-      { name: "Reviews Moderation", href: "/reviews", icon: Star, badge: "2", badgeColor: "bg-[#d8b36a]/20 text-[#d8b36a] border-[#d8b36a]/30" },
-      { name: "Online Enquiries", href: "/enquiries", icon: HelpCircle, badge: "1", badgeColor: "bg-blue-500/20 text-blue-400 border-blue-500/30" },
-      { name: "Support Tickets", href: "/tickets", icon: LifeBuoy, badge: "1", badgeColor: "bg-rose-500/20 text-rose-400 border-rose-500/30" },
+      { name: "Reviews Moderation", href: "/reviews", icon: Star, countKey: "reviews", badgeColor: "bg-[#d8b36a]/20 text-[#d8b36a] border-[#d8b36a]/30" },
+      { name: "Online Enquiries", href: "/enquiries", icon: HelpCircle },
+      { name: "Support Tickets", href: "/tickets", icon: LifeBuoy, countKey: "tickets", badgeColor: "bg-rose-500/20 text-rose-400 border-rose-500/30" },
       { name: "Referral System", href: "/referrals", icon: Gift, badge: "LIVE", badgeColor: "bg-emerald-500/20 text-emerald-400 border-emerald-500/30" },
     ],
   },
@@ -72,7 +74,7 @@ const NAV_SECTIONS: NavSection[] = [
   {
     title: "SYSTEM",
     items: [
-      { name: "Notifications", href: "/notifications", icon: Bell, badge: "5", badgeColor: "bg-[#d8b36a]/20 text-[#d8b36a] border-[#d8b36a]/30" },
+      { name: "Notifications", href: "/notifications", icon: Bell, countKey: "notifications", badgeColor: "bg-[#d8b36a]/20 text-[#d8b36a] border-[#d8b36a]/30" },
       { name: "Activity Logs", href: "/activity", icon: Activity },
       { name: "Staff Access", href: "/staff", icon: UserCog },
       { name: "Settings", href: "/settings", icon: Settings },
@@ -91,20 +93,46 @@ export default function AdminDashboardLayout({
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [adminProfile, setAdminProfile] = useState<{ fullName: string; role: string }>({
+    fullName: "Staff Operator",
+    role: "STAFF",
+  });
+  const [liveCounts, setLiveCounts] = useState<Record<string, number>>({});
 
   useEffect(() => {
+    let active = true;
     try {
       const supabase = createClient();
-      supabase.auth.getUser().then(({ data }) => {
+      supabase.auth.getUser().then(async ({ data }) => {
+        if (!active) return;
         if (!data?.user) {
           router.push("/admin-login");
+          return;
+        }
+        const { data: profileRow } = await supabase
+          .from("profiles")
+          .select("full_name, role")
+          .eq("id", data.user.id)
+          .single();
+        if (active && profileRow) {
+          setAdminProfile({
+            fullName: profileRow.full_name || data.user.email || "Staff Operator",
+            role: String(profileRow.role || "staff").toUpperCase(),
+          });
+        }
+        const dashRes = await adminApiClient.dashboard("30D");
+        if (active && dashRes?.success && dashRes.data?.counts) {
+          setLiveCounts(dashRes.data.counts);
         }
       }).catch(() => {
-        router.push("/admin-login");
+        if (active) router.push("/admin-login");
       });
     } catch {
       // Fallback
     }
+    return () => {
+      active = false;
+    };
   }, [router]);
 
   // Global keyboard shortcut: Cmd+K or Ctrl+K
@@ -219,13 +247,19 @@ export default function AdminDashboardLayout({
                     {!collapsed && (
                       <span className="flex-1 truncate">{item.name}</span>
                     )}
-                    {!collapsed && item.badge && (
-                      <span
-                        className={`text-[10px] font-mono px-2 py-0.5 rounded-full border ${item.badgeColor}`}
-                      >
-                        {item.badge}
-                      </span>
-                    )}
+                    {!collapsed && (() => {
+                      const dynamicBadge =
+                        item.countKey && liveCounts[item.countKey] > 0
+                          ? String(liveCounts[item.countKey])
+                          : item.badge;
+                      return dynamicBadge ? (
+                        <span
+                          className={`text-[10px] font-mono px-2 py-0.5 rounded-full border ${item.badgeColor}`}
+                        >
+                          {dynamicBadge}
+                        </span>
+                      ) : null;
+                    })()}
                   </Link>
                 );
               })}
@@ -238,12 +272,17 @@ export default function AdminDashboardLayout({
           <div className={`flex items-center gap-3 ${collapsed ? "justify-center" : "justify-between"}`}>
             <div className="flex items-center gap-2.5 overflow-hidden">
               <div className="w-8 h-8 rounded-full bg-linear-to-tr from-[#d8b36a]/30 to-[#b98a43]/20 border border-[#d8b36a]/40 flex items-center justify-center text-[#d8b36a] text-xs font-bold shrink-0">
-                PM
+                {adminProfile.fullName
+                  .split(" ")
+                  .map((p) => p[0])
+                  .join("")
+                  .slice(0, 2)
+                  .toUpperCase() || "AU"}
               </div>
               {!collapsed && (
                 <div className="truncate">
-                  <p className="text-xs font-medium text-[#f5f1e8] truncate">Prem Mundargi</p>
-                  <p className="text-[10px] font-mono text-[#d8b36a] truncate">SUPER_ADMIN</p>
+                  <p className="text-xs font-medium text-[#f5f1e8] truncate">{adminProfile.fullName}</p>
+                  <p className="text-[10px] font-mono text-[#d8b36a] truncate">{adminProfile.role}</p>
                 </div>
               )}
             </div>
@@ -283,7 +322,7 @@ export default function AdminDashboardLayout({
               className="flex items-center gap-2 text-xs px-3 py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-400 hover:bg-amber-500/20 transition font-mono"
             >
               <ShieldAlert size={14} />
-              <span>4 KYC PENDING</span>
+              <span>{liveCounts.kyc ?? 0} KYC PENDING</span>
             </Link>
 
             <Link
@@ -291,12 +330,16 @@ export default function AdminDashboardLayout({
               className="relative p-2 rounded-xl text-[#9a9995] hover:text-[#f5f1e8] hover:bg-white/5 transition"
             >
               <Bell size={18} />
-              <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#d8b36a] animate-ping" />
-              <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#d8b36a]" />
+              {(liveCounts.notifications ?? 0) > 0 && (
+                <>
+                  <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#d8b36a] animate-ping" />
+                  <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#d8b36a]" />
+                </>
+              )}
             </Link>
 
             <a
-              href={process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000"}
+              href={process.env.NEXT_PUBLIC_API_URL || "https://aurevia-premium-rentals.vercel.app"}
               target="_blank"
               rel="noopener noreferrer"
               className="hidden sm:flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg bg-white/5 border border-white/10 text-ivory hover:text-[#d8b36a] hover:border-[#d8b36a]/40 hover:bg-[#d8b36a]/10 transition font-mono"

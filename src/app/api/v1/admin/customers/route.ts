@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { successResponse, errorResponse } from "@/lib/api/response";
-import { verifyApiAuth, recordAuditLog } from "@/lib/auth/rbac";
+import { verifyApiPermission, recordAuditLog } from "@/lib/auth/rbac";
 import { createServiceSupabaseClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/db/store";
 import { realtimeHub } from "@/lib/realtime/realtimeHub";
@@ -22,7 +22,7 @@ const inMemoryCustomers: CustomerRecord[] = [];
 
 export async function GET(req: NextRequest) {
   try {
-    const { user, response } = await verifyApiAuth(req, ["admin", "staff", "super_admin"]);
+    const { user, response } = await verifyApiPermission(req, "customer.read");
     if (response || !user) return response!;
 
     const { searchParams } = new URL(req.url);
@@ -133,7 +133,7 @@ export async function GET(req: NextRequest) {
 
 export async function PATCH(req: NextRequest) {
   try {
-    const { user, response } = await verifyApiAuth(req, ["super_admin", "admin"]);
+    const { user, response } = await verifyApiPermission(req, "customer.manage");
     if (response || !user) return response!;
 
     const body = await req.json().catch(() => ({}));

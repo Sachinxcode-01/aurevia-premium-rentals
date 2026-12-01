@@ -1,15 +1,20 @@
 import { NextRequest } from "next/server";
 import { successResponse, errorResponse } from "@/lib/api/response";
-import { verifyApiAuth, recordAuditLog } from "@/lib/auth/rbac";
+import { verifyApiPermission, recordAuditLog, ROLE_PERMISSIONS, type UserRole } from "@/lib/auth/rbac";
 import { createServiceSupabaseClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/db/store";
 import { sendEmail } from "@/lib/email/mailer";
+import { BUSINESS_CONFIG } from "@/config/business";
+import { escapeHtml } from "@/lib/security/sanitize";
+
+const STAFF_ROLES = (Object.keys(ROLE_PERMISSIONS) as UserRole[]).filter((r) => r !== "customer");
+const PRIVILEGED_OWNER_ROLES: UserRole[] = ["super_admin", "business_owner"];
 
 export interface StaffUser {
   id: string;
   name: string;
   email: string;
-  role: "super_admin" | "admin" | "staff";
+  role: UserRole;
   status: "ACTIVE" | "INACTIVE";
   lastLogin: string;
   phone?: string;
@@ -19,29 +24,57 @@ export interface StaffUser {
 const DEFAULT_STAFF: StaffUser[] = [
   {
     id: "STF-01",
-    name: "Prem Mundargi",
-    email: "premmundargi135@gmail.com",
+    name: BUSINESS_CONFIG.brand.founder,
+    email: BUSINESS_CONFIG.contact.founderEmail,
     role: "super_admin",
     status: "ACTIVE",
-    lastLogin: "Active Now",
-    phone: "+91 91138 27339",
+    lastLogin: "Active",
+    phone: BUSINESS_CONFIG.contact.phoneDisplay,
     createdAt: "2026-01-01T00:00:00.000Z",
   },
   {
     id: "STF-02",
     name: "Sachin K",
-    email: "sachiii8827@gmail.com",
+    email: BUSINESS_CONFIG.contact.techEmail,
     role: "admin",
     status: "ACTIVE",
-    lastLogin: "2 hours ago",
-    phone: "+91 88270 00000",
+    lastLogin: "Active",
+    phone: BUSINESS_CONFIG.contact.techPhoneDisplay,
     createdAt: "2026-01-15T00:00:00.000Z",
   },
 ];
 
 const inMemoryStaff: StaffUser[] = [...DEFAULT_STAFF];
 
+async function resolveStaffTarget(id: string): Promise<{ id: string; name: string; email: string; role: UserRole; status: "ACTIVE" | "INACTIVE" } | null> {
+  if (isSupabaseConfigured()) {
+    try {
+      const supabase = await createServiceSupabaseClient();
+      const { data } = await supabase
+        .from("profiles")
+        .select("id, full_name, email, role")
+        .eq("id", id)
+        .maybeSingle();
+      if (data) {
+        return {
+          id: data.id,
+          name: data.full_name || "Team Member",
+          email: data.email || "",
+          role: (data.role as UserRole) || "staff",
+          status: data.role === "customer" ? "INACTIVE" : "ACTIVE",
+        };
+      }
+    } catch (err) {
+      console.warn("[Staff Lookup] Supabase error:", err);
+    }
+  }
+  return inMemoryStaff.find((s) => s.id === id) || null;
+}
+
 async function sendStaffInviteNotification(email: string, name: string, role: string, adminUrl: string) {
+  const safeName = escapeHtml(name);
+  const safeRole = escapeHtml(role.toUpperCase());
+  const safeUrl = /^https?:\/\//i.test(adminUrl) ? escapeHtml(adminUrl) : escapeHtml(BUSINESS_CONFIG.brand.adminUrl);
   try {
     await sendEmail({
       to: email,
@@ -52,13 +85,13 @@ async function sendStaffInviteNotification(email: string, name: string, role: st
             <h1 style="color: #d8b36a; font-family: serif; letter-spacing: 2px; margin: 0; font-size: 24px;">AUREVIA</h1>
             <p style="color: #9a9995; font-size: 11px; text-transform: uppercase; letter-spacing: 2px; margin-top: 4px;">Executive Cinema Logistics</p>
           </div>
-          <p style="font-size: 15px; line-height: 1.6;">Hello <strong>${name}</strong>,</p>
+          <p style="font-size: 15px; line-height: 1.6;">Hello <strong>${safeName}</strong>,</p>
           <p style="font-size: 14px; line-height: 1.6; color: #d4d0c7;">
             You have been granted official administrative credentials to the AUREVIA Operations Terminal with the role:
-            <span style="display: inline-block; background: rgba(216, 179, 106, 0.15); color: #d8b36a; border: 1px solid rgba(216, 179, 106, 0.3); padding: 2px 8px; border-radius: 4px; font-weight: bold; font-family: monospace;">${role.toUpperCase()}</span>.
+            <span style="display: inline-block; background: rgba(216, 179, 106, 0.15); color: #d8b36a; border: 1px solid rgba(216, 179, 106, 0.3); padding: 2px 8px; border-radius: 4px; font-weight: bold; font-family: monospace;">${safeRole}</span>.
           </p>
           <div style="margin: 32px 0; text-align: center;">
-            <a href="${adminUrl}" style="background-color: #d8b36a; color: #0c0d0e; padding: 14px 28px; border-radius: 8px; font-weight: 600; font-size: 14px; text-decoration: none; display: inline-block; letter-spacing: 0.5px;">
+            <a href="${safeUrl}" style="background-color: #d8b36a; color: #0c0d0e; padding: 14px 28px; border-radius: 8px; font-weight: 600; font-size: 14px; text-decoration: none; display: inline-block; letter-spacing: 0.5px;">
               Access Administrative Terminal →
             </a>
           </div>
@@ -77,7 +110,7 @@ async function sendStaffInviteNotification(email: string, name: string, role: st
 
 export async function GET(req: NextRequest) {
   try {
-    const { user, response } = await verifyApiAuth(req, ["admin", "staff", "super_admin"]);
+    const { user, response } = await verifyApiPermission(req, "staff.read");
     if (response || !user) return response!;
 
     if (isSupabaseConfigured()) {
@@ -86,7 +119,7 @@ export async function GET(req: NextRequest) {
         const { data: profiles, error } = await supabase
           .from("profiles")
           .select("id, full_name, email, role, phone, updated_at, created_at")
-          .in("role", ["admin", "staff", "super_admin"])
+          .in("role", STAFF_ROLES)
           .order("created_at", { ascending: true });
 
         if (!error && profiles && profiles.length > 0) {
@@ -94,9 +127,9 @@ export async function GET(req: NextRequest) {
             id: p.id,
             name: p.full_name || "Team Member",
             email: p.email || "",
-            role: (p.role as any) || "staff",
+            role: (p.role as UserRole) || "staff",
             status: "ACTIVE",
-            lastLogin: p.updated_at ? new Date(p.updated_at).toLocaleDateString() : "Recently",
+            lastLogin: p.updated_at ? new Date(p.updated_at).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" }) : "Recently",
             phone: p.phone || "",
             createdAt: p.created_at || new Date().toISOString(),
           }));
@@ -116,7 +149,7 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const { user, response } = await verifyApiAuth(req, ["super_admin", "admin"]);
+    const { user, response } = await verifyApiPermission(req, "staff.manage");
     if (response || !user) return response!;
 
     const body = await req.json().catch(() => ({}));
@@ -128,12 +161,12 @@ export async function POST(req: NextRequest) {
         return errorResponse("MISSING_ID", "Staff id is required to resend invitation", 400);
       }
 
-      const target = inMemoryStaff.find((s) => s.id === id);
-      if (!target) {
+      const target = await resolveStaffTarget(id);
+      if (!target || !target.email) {
         return errorResponse("NOT_FOUND", "Staff member not found", 404);
       }
 
-      const adminUrl = process.env.ADMIN_URL || process.env.NEXT_PUBLIC_ADMIN_URL || "http://localhost:3002";
+      const adminUrl = process.env.ADMIN_URL || process.env.NEXT_PUBLIC_ADMIN_URL || BUSINESS_CONFIG.brand.adminUrl;
 
       if (isSupabaseConfigured()) {
         try {
@@ -170,13 +203,16 @@ export async function POST(req: NextRequest) {
       return errorResponse("INVALID_EMAIL", "A valid email address is required", 400);
     }
 
-    if (!["super_admin", "admin", "staff"].includes(role)) {
-      return errorResponse("INVALID_ROLE", "Role must be super_admin, admin, or staff", 400);
+    if (!STAFF_ROLES.includes(role)) {
+      return errorResponse("INVALID_ROLE", "Invalid administrative role requested", 400);
     }
 
-    // Role Escalation Protection: Only super_admin can create another admin or super_admin
-    if (role !== "staff" && user.role !== "super_admin") {
-      return errorResponse("FORBIDDEN_ROLE_ESCALATION", "Only Super Admins can invite admin or super_admin members", 403);
+    // Role Escalation Protection: Only super_admin / business_owner can invite admin or privileged roles
+    if (
+      ["super_admin", "business_owner", "admin"].includes(role) &&
+      !PRIVILEGED_OWNER_ROLES.includes(user.role)
+    ) {
+      return errorResponse("FORBIDDEN_ROLE_ESCALATION", "Only Super Admins or Business Owners can invite admin or owner accounts", 403);
     }
 
     // Check duplicate email in memory
@@ -242,7 +278,7 @@ export async function POST(req: NextRequest) {
 
 export async function PATCH(req: NextRequest) {
   try {
-    const { user, response } = await verifyApiAuth(req, ["super_admin", "admin"]);
+    const { user, response } = await verifyApiPermission(req, "staff.manage");
     if (response || !user) return response!;
 
     const body = await req.json().catch(() => ({}));
@@ -252,22 +288,26 @@ export async function PATCH(req: NextRequest) {
       return errorResponse("MISSING_ID", "Staff id is required", 400);
     }
 
-    const sIdx = inMemoryStaff.findIndex((s) => s.id === id);
-    const targetStaff = sIdx !== -1 ? inMemoryStaff[sIdx] : null;
-
-    // RBAC Permissions Barrier:
-    // 1. Regular admins cannot modify super_admins
-    if (targetStaff && targetStaff.role === "super_admin" && user.role !== "super_admin") {
-      return errorResponse("FORBIDDEN", "Only Super Admins can modify Super Admin accounts", 403);
+    if (role && !STAFF_ROLES.includes(role)) {
+      return errorResponse("INVALID_ROLE", "Invalid administrative role specified", 400);
     }
 
-    // 2. Regular admins cannot elevate anyone to super_admin
-    if (role === "super_admin" && user.role !== "super_admin") {
-      return errorResponse("FORBIDDEN", "Only Super Admins can promote accounts to Super Admin", 403);
+    const sIdx = inMemoryStaff.findIndex((s) => s.id === id);
+    const targetStaff = (await resolveStaffTarget(id)) || (sIdx !== -1 ? inMemoryStaff[sIdx] : null);
+
+    // RBAC Permissions Barrier:
+    // 1. Only privileged owners can modify super_admin/business_owner accounts
+    if (targetStaff && PRIVILEGED_OWNER_ROLES.includes(targetStaff.role) && !PRIVILEGED_OWNER_ROLES.includes(user.role)) {
+      return errorResponse("FORBIDDEN", "Only Super Admins or Business Owners can modify privileged owner accounts", 403);
+    }
+
+    // 2. Only privileged owners can elevate anyone to super_admin/business_owner
+    if (role && PRIVILEGED_OWNER_ROLES.includes(role) && !PRIVILEGED_OWNER_ROLES.includes(user.role)) {
+      return errorResponse("FORBIDDEN", "Only Super Admins or Business Owners can promote accounts to owner roles", 403);
     }
 
     // 3. Regular admins cannot modify another admin
-    if (targetStaff && targetStaff.role === "admin" && user.role !== "super_admin" && targetStaff.id !== user.id) {
+    if (targetStaff && targetStaff.role === "admin" && !PRIVILEGED_OWNER_ROLES.includes(user.role) && targetStaff.id !== user.id) {
       return errorResponse("FORBIDDEN", "Admins cannot modify other admin credentials", 403);
     }
 
@@ -325,7 +365,7 @@ export async function PATCH(req: NextRequest) {
 
 export async function DELETE(req: NextRequest) {
   try {
-    const { user, response } = await verifyApiAuth(req, ["super_admin", "admin"]);
+    const { user, response } = await verifyApiPermission(req, "staff.manage");
     if (response || !user) return response!;
 
     // Accept id from query string or JSON body
@@ -347,27 +387,27 @@ export async function DELETE(req: NextRequest) {
     }
 
     const sIdx = inMemoryStaff.findIndex((s) => s.id === id);
-    const target = sIdx !== -1 ? inMemoryStaff[sIdx] : null;
+    const target = (await resolveStaffTarget(id)) || (sIdx !== -1 ? inMemoryStaff[sIdx] : null);
 
     if (target && target.email.toLowerCase() === user.email.toLowerCase()) {
       return errorResponse("SELF_DELETION_FORBIDDEN", "You cannot delete your own administrative account", 400);
     }
 
     // 2. Protected Root Super Admin
-    if (id === "STF-01" || (target && target.email === "premmundargi135@gmail.com")) {
+    if (id === "STF-01" || (target && target.email === BUSINESS_CONFIG.contact.founderEmail)) {
       return errorResponse("ROOT_ADMIN_PROTECTED", "The root Super Admin account cannot be deleted", 403);
     }
 
     // 3. RBAC Barrier
-    if (target && target.role === "super_admin") {
-      if (user.role !== "super_admin") {
-        return errorResponse("FORBIDDEN", "Only Super Admins can remove another Super Admin", 403);
+    if (target && PRIVILEGED_OWNER_ROLES.includes(target.role)) {
+      if (!PRIVILEGED_OWNER_ROLES.includes(user.role)) {
+        return errorResponse("FORBIDDEN", "Only Super Admins or Business Owners can remove another privileged owner", 403);
       }
       const remainingSuperAdmins = inMemoryStaff.filter((s) => s.role === "super_admin" && s.id !== id);
       if (remainingSuperAdmins.length === 0) {
         return errorResponse("LAST_SUPER_ADMIN", "Cannot delete the only remaining Super Admin account", 400);
       }
-    } else if (target && target.role === "admin" && user.role !== "super_admin") {
+    } else if (target && target.role === "admin" && !PRIVILEGED_OWNER_ROLES.includes(user.role)) {
       return errorResponse("FORBIDDEN", "Admins cannot delete other administrators", 403);
     }
 

@@ -1,37 +1,20 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db/store";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { verifyApiPermission, recordAuditLog } from "@/lib/auth/rbac";
+import { BUSINESS_CONFIG } from "@/config/business";
 import Razorpay from "razorpay";
 
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
   try {
-    const { isSupabaseConfigured } = await import("@/lib/db/store");
+    const { user, response } = await verifyApiPermission(request, "payment.reconcile");
+    if (response || !user) return response!;
+
     const body = await request.json().catch(() => ({}));
     const { bookingId, amount, description } = body;
 
-    if (!bookingId || !amount) {
-      return NextResponse.json({ error: "Missing required fields (bookingId, amount)." }, { status: 400 });
-    }
-
-    // Authenticate admin
-    if (isSupabaseConfigured()) {
-      const supabase = await createServerSupabaseClient();
-      const { data: { user }, error: authErr } = await supabase.auth.getUser();
-      if (authErr || !user) {
-        return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
-      }
-
-      // Check role
-      const { data } = await supabase
-        .from("profiles")
-        .select("role")
-        .eq("id", user.id)
-        .single();
-      
-      const profile = data as any;
-      if (profile?.role !== "admin" && profile?.role !== "staff") {
-        return NextResponse.json({ error: "Access denied." }, { status: 403 });
-      }
+    const numericAmount = Number(amount);
+    if (!bookingId || !Number.isFinite(numericAmount) || numericAmount <= 0) {
+      return NextResponse.json({ error: "Missing or invalid required fields (bookingId, positive amount)." }, { status: 400 });
     }
 
     // Generate Razorpay Payment Link
@@ -47,23 +30,31 @@ export async function POST(request: Request) {
 
       const orderRef = `penalty_${bookingId}_${Date.now().toString().slice(-4)}`;
       const link = await rzp.paymentLink.create({
-        amount: Math.round(amount * 100), // in paise
+        amount: Math.round(numericAmount * 100), // in paise
         currency: "INR",
         accept_partial: false,
         description: description || `Late return/damage penalty for AUREVIA booking ${bookingId}`,
         reference_id: orderRef,
-        callback_url: `${request.headers.get("origin") || "http://localhost:3000"}/dashboard`,
-        callback_method: "get"
+        callback_url: `${BUSINESS_CONFIG.brand.siteUrl}/dashboard`,
+        callback_method: "get",
       });
 
       paymentUrl = link.short_url;
     } else {
-      // Fallback/Mock Mode Payment Link
-      paymentUrl = `https://rzp.io/i/mock_penalty_${bookingId}_${amount}`;
+      return NextResponse.json({ error: "Payment gateway credentials are not configured for penalty link generation." }, { status: 503 });
     }
 
     // Update booking in DB
     await db.updatePenaltyPaymentUrl(bookingId, paymentUrl);
+
+    await recordAuditLog({
+      actorId: user.id,
+      actorEmail: user.email,
+      action: "payment.penalty_link_created",
+      resource: "bookings",
+      resourceId: String(bookingId),
+      metadata: { amount: numericAmount, paymentUrl },
+    });
 
     return NextResponse.json({ success: true, paymentUrl });
   } catch (err: any) {

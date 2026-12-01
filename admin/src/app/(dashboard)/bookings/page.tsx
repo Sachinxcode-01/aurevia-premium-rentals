@@ -52,41 +52,55 @@ export default function AdminBookingsPage() {
   const [inspectionBooking, setInspectionBooking] = useState<BookingItem | null>(null);
   const [notificationBooking, setNotificationBooking] = useState<BookingItem | null>(null);
 
+  const mapBookingRecord = (b: any): BookingItem => {
+    const startRaw = b.start_date || b.startDate || "";
+    const endRaw = b.end_date || b.endDate || "";
+    const diffMs = startRaw && endRaw ? new Date(endRaw).getTime() - new Date(startRaw).getTime() : 0;
+    const days = Number.isFinite(diffMs) && diffMs > 0 ? Math.max(1, Math.ceil(diffMs / 86400000)) : 1;
+    const total = Number(b.total_payable || b.totalPayable || b.total_rental_fee || 0);
+    const deposit = Number(b.security_deposit || b.securityDeposit || 0);
+    const firstItem = b.booking_items?.[0] || b.items?.[0];
+    const itemRate = Number(firstItem?.daily_rate || firstItem?.dailyRate || 0);
+    const dailyRate = itemRate > 0 ? itemRate : Math.round(total / days);
+
+    return {
+      id: b.reference_code || b.referenceCode || `AV-${String(b.id).slice(0, 6)}`,
+      dbId: b.id,
+      customerName: b.contact_name || b.contactName || b.customer_name || "Customer",
+      email: b.contact_email || b.contactEmail || "—",
+      phone: b.contact_phone || b.contactPhone || "—",
+      equipmentName: firstItem?.product?.name || firstItem?.productName || "Equipment Package",
+      serialNumber: firstItem?.inventory_unit_id || "Pending Allocation",
+      startDate: startRaw,
+      endDate: endRaw,
+      days,
+      dailyRate,
+      total,
+      deposit,
+      paymentStatus: ((b.payment_status || b.paymentStatus || "UNPAID").toUpperCase() as BookingItem["paymentStatus"]),
+      paymentMethod: b.payment_method || b.paymentMethod || "online",
+      status: ((b.status || "approval_pending") as BookingItem["status"]),
+      kycStatus: ((b.kyc_status || "PENDING").toUpperCase() as BookingItem["kycStatus"]),
+      otp: b.pickup_otp || b.return_otp || undefined,
+      createdAt: b.created_at || b.createdAt || new Date().toISOString(),
+      pickupTime: b.pickup_time || b.pickupTime || "10:00 AM",
+      emergencyContact: b.emergency_contact || b.emergencyContact || undefined,
+    };
+  };
+
   const loadBookings = useCallback(async () => {
     setLoading(true);
     const combined: BookingItem[] = [];
 
-    // 1. Fetch real-time local storage bookings
+    // 1. Fetch real-time local storage bookings if any exist offline
     if (typeof window !== "undefined") {
       try {
         const raw = localStorage.getItem("aurevia_bookings");
         if (raw) {
           const parsed = JSON.parse(raw);
-          parsed.forEach((b: any) => {
-            combined.push({
-              id: b.referenceCode || `AV-${b.id.slice(0, 6)}`,
-              dbId: b.id,
-              customerName: b.contactName || "Customer",
-              email: b.contactEmail || "customer@aurevia.com",
-              phone: b.contactPhone || "+91 98765 43210",
-              equipmentName: b.items?.[0]?.productName || "Cinema Camera Rig",
-              serialNumber: "AV-UNIT-01",
-              startDate: b.startDate,
-              endDate: b.endDate,
-              days: 3,
-              dailyRate: 4999,
-              total: Number(b.totalPayable) || 14997,
-              deposit: 5000,
-              paymentStatus: (b.paymentStatus?.toUpperCase() as any) || "UNPAID",
-              paymentMethod: b.paymentMethod || "online",
-              status: (b.status as any) || "approval_pending",
-              kycStatus: "APPROVED" as const,
-              otp: "8842",
-              createdAt: b.createdAt || new Date().toISOString(),
-              pickupTime: b.pickupTime || "10:00 AM",
-              emergencyContact: b.emergencyContact || "9876543210",
-            });
-          });
+          if (Array.isArray(parsed)) {
+            parsed.forEach((b: any) => combined.push(mapBookingRecord(b)));
+          }
         }
       } catch {}
     }
@@ -99,31 +113,9 @@ export default function AdminBookingsPage() {
 
     if (res && res.success && Array.isArray(res.data)) {
       res.data.forEach((b: any) => {
-        const refId = b.reference_code || `AV-${b.id.slice(0, 6)}`;
-        if (!combined.some((item) => item.id === refId || item.dbId === b.id)) {
-          combined.push({
-            id: refId,
-            dbId: b.id,
-            customerName: b.contact_name || "Customer",
-            email: b.contact_email || "customer@aurevia.com",
-            phone: b.contact_phone || "+91 98765 43210",
-            equipmentName: b.booking_items?.[0]?.product?.name || "Cinema Camera Package",
-            serialNumber: b.booking_items?.[0]?.inventory_unit_id || "AV-UNIT-01",
-            startDate: b.start_date,
-            endDate: b.end_date,
-            days: 3,
-            dailyRate: 4999,
-            total: Number(b.total_payable) || 14997,
-            deposit: 5000,
-            paymentStatus: (b.payment_status?.toUpperCase() as any) || "PAID",
-            paymentMethod: b.payment_method || "online",
-            status: (b.status as any) || "approval_pending",
-            kycStatus: "APPROVED" as const,
-            otp: "8842",
-            createdAt: b.created_at || new Date().toISOString(),
-            pickupTime: b.pickup_time || "10:00 AM",
-            emergencyContact: b.emergency_contact || "9876543210",
-          });
+        const mapped = mapBookingRecord(b);
+        if (!combined.some((item) => item.id === mapped.id || item.dbId === mapped.dbId)) {
+          combined.push(mapped);
         }
       });
     }
@@ -133,7 +125,7 @@ export default function AdminBookingsPage() {
       const supabase = createClient();
       let dbQuery = supabase
         .from("bookings")
-        .select("*, booking_items(*, product:products(name, slug))")
+        .select("*, booking_items(*, product:products(name, slug, daily_price))")
         .order("created_at", { ascending: false });
 
       if (filterStatus !== "all") {
@@ -143,31 +135,9 @@ export default function AdminBookingsPage() {
       const { data: directData } = await dbQuery;
       if (directData && Array.isArray(directData)) {
         directData.forEach((b: any) => {
-          const refId = b.reference_code || `AV-${b.id.slice(0, 6)}`;
-          if (!combined.some((item) => item.id === refId || item.dbId === b.id)) {
-            combined.push({
-              id: refId,
-              dbId: b.id,
-              customerName: b.contact_name || b.customer_name || "Customer",
-              email: b.contact_email || "customer@aurevia.com",
-              phone: b.contact_phone || "+91 98765 43210",
-              equipmentName: b.booking_items?.[0]?.product?.name || "Cinema Camera Package",
-              serialNumber: b.booking_items?.[0]?.inventory_unit_id || "AV-UNIT-01",
-              startDate: b.start_date,
-              endDate: b.end_date,
-              days: Math.max(1, Math.ceil((new Date(b.end_date).getTime() - new Date(b.start_date).getTime()) / 86400000)) || 1,
-              dailyRate: 4999,
-              total: Number(b.total_payable || b.total_rental_fee) || 0,
-              deposit: 5000,
-              paymentStatus: (b.payment_status?.toUpperCase() as any) || "PAID",
-              paymentMethod: b.payment_method || "online",
-              status: (b.status as any) || "approval_pending",
-              kycStatus: "APPROVED" as const,
-              otp: "8842",
-              createdAt: b.created_at || new Date().toISOString(),
-              pickupTime: b.pickup_time || "10:00 AM",
-              emergencyContact: b.emergency_contact || "9876543210",
-            });
+          const mapped = mapBookingRecord(b);
+          if (!combined.some((item) => item.id === mapped.id || item.dbId === mapped.dbId)) {
+            combined.push(mapped);
           }
         });
       }

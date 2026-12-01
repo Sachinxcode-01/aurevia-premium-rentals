@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { successResponse, errorResponse } from "@/lib/api/response";
-import { verifyApiAuth, recordAuditLog } from "@/lib/auth/rbac";
+import { verifyApiPermission, recordAuditLog } from "@/lib/auth/rbac";
 import { createServiceSupabaseClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured, db } from "@/lib/db/store";
 
@@ -52,7 +52,7 @@ export async function GET(req: NextRequest) {
     const isExplicitAdminCall = req.nextUrl.searchParams.get("admin") === "true" || !!authHeader;
 
     if (isExplicitAdminCall) {
-      const { user, response } = await verifyApiAuth(req, ["admin", "staff", "super_admin"]);
+      const { user, response } = await verifyApiPermission(req, "settings.read");
       if (response || !user) return response!;
     }
 
@@ -97,7 +97,7 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const { user, response } = await verifyApiAuth(req, ["admin", "staff", "super_admin"]);
+    const { user, response } = await verifyApiPermission(req, "settings.update");
     if (response || !user) return response!;
 
     const body = await req.json().catch(() => ({}));

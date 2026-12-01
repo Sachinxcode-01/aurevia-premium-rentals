@@ -8,32 +8,45 @@ import { adminApiClient } from "@/lib/api-client";
 export default function AdminAnalyticsPage() {
   const [range, setRange] = useState("30d");
   const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [data, setData] = useState<any>({
     summary: {
-      totalRevenue: 284240,
-      totalBookings: 18,
-      averageOrderValue: 15791,
-      fleetUtilizationRate: 82,
+      totalRevenue: 0,
+      totalBookings: 0,
+      averageOrderValue: 0,
+      fleetUtilizationRate: 0,
     },
-    timeSeries: [
-      { date: "Aug 1", revenue: 8400, bookings: 2 },
-      { date: "Aug 2", revenue: 12200, bookings: 3 },
-      { date: "Aug 3", revenue: 9500, bookings: 2 },
-      { date: "Aug 4", revenue: 16800, bookings: 4 },
-      { date: "Aug 5", revenue: 21000, bookings: 5 },
-      { date: "Aug 6", revenue: 18400, bookings: 4 },
-      { date: "Aug 7", revenue: 24500, bookings: 6 },
-    ],
+    timeSeries: [],
+    topEquipment: [],
+    retention: {
+      distinctCustomers: 0,
+      repeatRenterRate: 0,
+      avgLtv: 0,
+    },
+    kycMetrics: {
+      totalSubmissions: 0,
+      approvedCount: 0,
+      approvedPercent: 0,
+      manualPercent: 0,
+    },
   });
 
   const loadAnalytics = useCallback(async () => {
     setLoading(true);
-    const res = await adminApiClient.analytics(range);
-    if (res.success && res.data) {
-      setData(res.data);
-    }
-    setLoading(false);
-  }, [range]);
+      setErrorMsg(null);
+      try {
+        const res = await adminApiClient.analytics(range);
+        if (res.success && res.data) {
+          setData(res.data);
+        } else {
+          setErrorMsg(res.error?.message || res.message || "Failed to load live analytics from backend.");
+        }
+      } catch (err: any) {
+        setErrorMsg(err?.message || "Network error loading analytics.");
+      } finally {
+        setLoading(false);
+      }
+    }, [range]);
 
   useEffect(() => {
     loadAnalytics();
@@ -67,11 +80,10 @@ export default function AdminAnalyticsPage() {
               <button
                 key={r}
                 onClick={() => setRange(r)}
-                className={`px-3 py-1.5 rounded-lg font-mono text-[11px] uppercase transition ${
-                  range === r
+                className={`px-3 py-1.5 rounded-lg font-mono text-[11px] uppercase transition ${range === r
                     ? "bg-[#d8b36a] text-[#070707] font-semibold"
                     : "text-[#9a9995] hover:text-[#f5f1e8]"
-                }`}
+                  }`}
               >
                 {r}
               </button>
@@ -102,10 +114,16 @@ export default function AdminAnalyticsPage() {
         <div className="admin-card p-4 rounded-2xl">
           <span className="text-[10px] font-mono text-[#9a9995] uppercase">Fleet Utilization Rate</span>
           <p className="text-xl font-bold font-mono text-indigo-400 mt-1">
-            {data.summary?.fleetUtilizationRate || 82}%
+            {data.summary?.fleetUtilizationRate ?? 0}%
           </p>
         </div>
       </div>
+
+      {errorMsg && (
+        <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/30 text-xs text-red-400">
+          {errorMsg}
+        </div>
+      )}
 
       <div className="admin-card p-6 rounded-2xl space-y-4">
         <h3 className="text-base font-medium text-[#f5f1e8]">Revenue Time-Series ({range.toUpperCase()})</h3>
@@ -131,20 +149,21 @@ export default function AdminAnalyticsPage() {
             <span className="text-[10px] font-mono text-[#d8b36a] uppercase">Revenue Leaderboard</span>
           </div>
           <div className="h-60 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart layout="vertical" data={[
-                { name: "Sony FX6 Cinema", revenue: 98000 },
-                { name: "RED Komodo 6K", revenue: 84500 },
-                { name: "Canon R5 C", revenue: 64990 },
-                { name: "Leica SL2 Optics", revenue: 36750 }
-              ]}>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
-                <XAxis type="number" stroke="#9a9995" fontSize={10} tickFormatter={(v) => `₹${v / 1000}k`} />
-                <YAxis type="category" dataKey="name" stroke="#f5f1e8" fontSize={11} width={110} tickLine={false} />
-                <Tooltip contentStyle={{ backgroundColor: "#121212", borderColor: "rgba(255,255,255,0.15)", borderRadius: "10px", fontSize: "11px" }} />
-                <Bar dataKey="revenue" fill="#3b82f6" radius={[0, 6, 6, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
+            {Array.isArray(data.topEquipment) && data.topEquipment.length > 0 ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart layout="vertical" data={data.topEquipment}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
+                  <XAxis type="number" stroke="#9a9995" fontSize={10} tickFormatter={(v) => `₹${v >= 1000 ? `${v / 1000}k` : v}`} />
+                  <YAxis type="category" dataKey="name" stroke="#f5f1e8" fontSize={11} width={110} tickLine={false} />
+                  <Tooltip contentStyle={{ backgroundColor: "#121212", borderColor: "rgba(255,255,255,0.15)", borderRadius: "10px", fontSize: "11px" }} />
+                  <Bar dataKey="revenue" fill="#3b82f6" radius={[0, 6, 6, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="h-full flex items-center justify-center text-xs text-[#9a9995]">
+                No settled equipment bookings in the selected {range.toUpperCase()} window.
+              </div>
+            )}
           </div>
         </div>
 
@@ -157,28 +176,39 @@ export default function AdminAnalyticsPage() {
           <div className="grid grid-cols-2 gap-4 pt-2">
             <div className="p-4 rounded-xl bg-white/5 border border-white/10">
               <span className="text-[10px] font-mono text-[#9a9995] uppercase block">Repeat Renter Rate</span>
-              <span className="text-2xl font-bold font-mono text-emerald-400 mt-1 block">68.4%</span>
-              <span className="text-[10px] text-emerald-400/80 mt-1 block">↑ +12.3% this month</span>
+              <span className="text-2xl font-bold font-mono text-emerald-400 mt-1 block">
+                {data.retention?.repeatRenterRate ?? 0}%
+              </span>
+              <span className="text-[10px] text-emerald-400/80 mt-1 block">
+                Across {data.retention?.distinctCustomers ?? 0} verified accounts
+              </span>
             </div>
 
             <div className="p-4 rounded-xl bg-white/5 border border-white/10">
               <span className="text-[10px] font-mono text-[#9a9995] uppercase block">Avg Lifetime Value (LTV)</span>
-              <span className="text-2xl font-bold font-mono text-[#d8b36a] mt-1 block">₹42,800</span>
-              <span className="text-[10px] text-[#d8b36a]/80 mt-1 block">Per verified production desk</span>
+              <span className="text-2xl font-bold font-mono text-[#d8b36a] mt-1 block">
+                ₹{Number(data.retention?.avgLtv || 0).toLocaleString("en-IN")}
+              </span>
+              <span className="text-[10px] text-[#d8b36a]/80 mt-1 block">Per distinct customer in window</span>
             </div>
           </div>
 
           <div className="p-4 rounded-xl bg-white/5 border border-white/10 space-y-2">
             <div className="flex justify-between text-xs">
-              <span className="text-[#9a9995]">KYC Auto-Approval Speed</span>
-              <span className="font-mono text-[#f5f1e8] font-bold">2.4 mins</span>
+              <span className="text-[#9a9995]">KYC Approval Rate</span>
+              <span className="font-mono text-[#f5f1e8] font-bold">
+                {data.kycMetrics?.approvedCount ?? 0} / {data.kycMetrics?.totalSubmissions ?? 0} submissions
+              </span>
             </div>
             <div className="w-full bg-white/10 h-1.5 rounded-full overflow-hidden">
-              <div className="bg-emerald-400 h-full w-[92%]" />
+              <div
+                className="bg-emerald-400 h-full transition-all"
+                style={{ width: `${data.kycMetrics?.approvedPercent ?? 0}%` }}
+              />
             </div>
             <div className="flex justify-between text-[10px] text-[#9a9995] font-mono">
-              <span>92% verified instantly</span>
-              <span>8% manual audit</span>
+              <span>{data.kycMetrics?.approvedPercent ?? 0}% verified</span>
+              <span>{data.kycMetrics?.manualPercent ?? 0}% pending / manual</span>
             </div>
           </div>
         </div>

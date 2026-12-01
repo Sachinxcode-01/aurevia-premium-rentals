@@ -64,7 +64,7 @@ export default function AdminReportsPage() {
             return {
               Invoice_Ref: b.reference_code || b.id,
               Customer: b.contact_name || b.customerName || "Customer",
-              GSTIN: "27AABCA1234F1Z5", // AUREVIA Maharashtra GSTIN
+              GSTIN: process.env.NEXT_PUBLIC_BUSINESS_GSTIN || "Pending GST Registration",
               Rental_Base_INR: taxableValue,
               CGST_9_Percent: cgst,
               SGST_9_Percent: sgst,
@@ -72,7 +72,7 @@ export default function AdminReportsPage() {
               Refundable_Security_Deposit: deposit,
               Gross_Settled_INR: grossPaid,
               Status: b.payment_status || "PAID",
-              Invoice_Date: b.created_at ? new Date(b.created_at).toLocaleDateString("en-IN") : "2026-08-12",
+              Invoice_Date: b.created_at ? new Date(b.created_at).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" }) : "—",
             };
           });
         } else if (reportType === "revenue") {
@@ -148,7 +148,7 @@ export default function AdminReportsPage() {
           return `"${str.replace(/"/g, '""')}"`;
         };
 
-        const headers = Object.keys(dataToExport[0]).join(",");
+        const headers = Object.keys(dataToExport[0]).map((h) => sanitizeCsvCell(h)).join(",");
         const rows = dataToExport
           .map((row) =>
             Object.values(row)

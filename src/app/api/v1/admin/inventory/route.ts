@@ -1,11 +1,12 @@
 import { NextRequest } from "next/server";
 import { successResponse, errorResponse } from "@/lib/api/response";
-import { verifyApiAuth, recordAuditLog } from "@/lib/auth/rbac";
+import { verifyApiPermission, recordAuditLog } from "@/lib/auth/rbac";
 import { createServiceSupabaseClient } from "@/lib/supabase/server";
+import { isSafeIdentifier } from "@/lib/security/sanitize";
 
 export async function GET(req: NextRequest) {
   try {
-    const { user, response } = await verifyApiAuth(req, ["admin", "staff", "super_admin"]);
+    const { user, response } = await verifyApiPermission(req, "inventory.read");
     if (response || !user) return response!;
 
     const { searchParams } = new URL(req.url);
@@ -46,7 +47,7 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const { user, response } = await verifyApiAuth(req, ["admin", "staff", "super_admin"]);
+    const { user, response } = await verifyApiPermission(req, "inventory.manage");
     if (response || !user) return response!;
 
     const body = await req.json();
@@ -92,14 +93,14 @@ export async function POST(req: NextRequest) {
 
 export async function PATCH(req: NextRequest) {
   try {
-    const { user, response } = await verifyApiAuth(req, ["admin", "staff", "super_admin"]);
+    const { user, response } = await verifyApiPermission(req, "inventory.manage");
     if (response || !user) return response!;
 
     const body = await req.json();
     const { id, status, condition, notes } = body;
 
-    if (!id) {
-      return errorResponse("INVALID_UNIT_ID", "inventory unit id is required", 400);
+    if (!id || !isSafeIdentifier(String(id))) {
+      return errorResponse("INVALID_UNIT_ID", "Valid inventory unit id is required", 400);
     }
 
     const supabase = await createServiceSupabaseClient();

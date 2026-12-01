@@ -2,11 +2,27 @@ import { createClient } from "@/utils/supabase/server";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { logSecurityEvent } from "@/lib/auditLogger";
+import { isAdminStaffRole } from "@/lib/auth/roles";
+
+function getSafeNextPath(rawNext: string | null, origin: string): string {
+  if (!rawNext || !rawNext.startsWith("/") || /^\/[\\/]/.test(rawNext) || rawNext.includes("\\")) {
+    return "/";
+  }
+  try {
+    const parsed = new URL(rawNext, origin);
+    if (parsed.origin === origin) {
+      return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+    }
+  } catch {
+    // Invalid URL
+  }
+  return "/";
+}
 
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get("code");
-  const next = searchParams.get("next") ?? "/";
+  const safeNext = getSafeNextPath(searchParams.get("next"), origin);
 
   if (code) {
     const cookieStore = await cookies();
@@ -18,17 +34,16 @@ export async function GET(request: Request) {
       const { data: { user } } = await supabase.auth.getUser();
 
       if (user) {
-        // Verify RBAC privileges
+        // Verify RBAC privileges strictly from profiles table (never trust user_metadata)
         const { data: profile } = await supabase
           .from("profiles")
           .select("role")
           .eq("id", user.id)
           .single();
 
-        const role = profile?.role || user.user_metadata?.role || "customer";
+        const role = profile?.role || "customer";
 
-        if (!["admin", "staff", "super_admin"].includes(role)) {
-          // Revoke non-admin session
+        if (!isAdminStaffRole(role)) {
           await supabase.auth.signOut();
 
           await logSecurityEvent({
@@ -46,7 +61,6 @@ export async function GET(request: Request) {
           );
         }
 
-        // Log successful Google Admin login
         await logSecurityEvent({
           eventType: "GOOGLE_ADMIN_LOGIN",
           userId: user.id,
@@ -55,7 +69,7 @@ export async function GET(request: Request) {
           details: { role },
         });
 
-        return NextResponse.redirect(`${origin}${next}`);
+        return NextResponse.redirect(`${origin}${safeNext}`);
       }
     }
   }

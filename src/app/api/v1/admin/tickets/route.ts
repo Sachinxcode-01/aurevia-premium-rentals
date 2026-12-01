@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServiceSupabaseClient } from "@/lib/supabase/server";
 import { sendEmail } from "@/lib/email/mailer";
-import { verifyApiAuth, recordAuditLog } from "@/lib/auth/rbac";
+import { verifyApiPermission, recordAuditLog } from "@/lib/auth/rbac";
 import { realtimeHub } from "@/lib/realtime/realtimeHub";
+import { escapeHtml } from "@/lib/security/sanitize";
 
 export async function GET(req: NextRequest) {
   try {
-    const { user, response } = await verifyApiAuth(req, ["admin", "staff", "super_admin"]);
+    const { user, response } = await verifyApiPermission(req, "support.read");
     if (response || !user) return response!;
 
     const { searchParams } = new URL(req.url);
@@ -47,7 +48,7 @@ export async function GET(req: NextRequest) {
       // Add conversation replies
       if (Array.isArray(t.replies)) {
         t.replies.forEach((r: any) => {
-          const isAdmin = r.profile?.role === "admin" || r.profile?.role === "staff";
+          const isAdmin = Boolean(r.profile?.role && r.profile.role !== "customer");
           messages.push({
             id: r.id,
             sender: isAdmin ? "admin" : "customer",
@@ -87,7 +88,7 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const { user, response } = await verifyApiAuth(req, ["admin", "staff", "super_admin"]);
+    const { user, response } = await verifyApiPermission(req, "support.manage");
     if (response || !user) return response!;
 
     const body = await req.json();
@@ -154,6 +155,9 @@ export async function POST(req: NextRequest) {
 
     if (customerEmail) {
       const emailSubject = `Update on Support Ticket [${ticketNo}]: ${ticket.subject}`;
+      const safeName = escapeHtml(customerName);
+      const safeTicketNo = escapeHtml(ticketNo);
+      const safeReplyHtml = escapeHtml(replyText).replace(/\n/g, "<br>");
       const html = `
         <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background-color: #f4f4f5; padding: 32px 0;">
           <div style="max-width: 560px; margin: 0 auto; background: #ffffff; border-radius: 8px; border: 1px solid #e4e4e7; overflow: hidden;">
@@ -162,10 +166,10 @@ export async function POST(req: NextRequest) {
               <p style="margin: 4px 0 0; font-size: 10px; color: #71717a; text-transform: uppercase;">Concierge Support Response</p>
             </div>
             <div style="padding: 32px;">
-              <p style="margin: 0 0 16px; font-size: 14px; font-weight: 600; color: #0a0a0a;">Dear ${customerName},</p>
-              <p style="font-size: 14px; line-height: 1.6; color: #3f3f46;">Our support team has updated your ticket <strong>${ticketNo}</strong>:</p>
+              <p style="margin: 0 0 16px; font-size: 14px; font-weight: 600; color: #0a0a0a;">Dear ${safeName},</p>
+              <p style="font-size: 14px; line-height: 1.6; color: #3f3f46;">Our support team has updated your ticket <strong>${safeTicketNo}</strong>:</p>
               <div style="margin: 16px 0; padding: 16px; background-color: #f4f4f5; border-left: 3px solid #0a0a0a; font-size: 14px; color: #18181b;">
-                ${replyText.replace(/\n/g, "<br>")}
+                ${safeReplyHtml}
               </div>
               <p style="font-size: 12px; color: #71717a;">Log in to your account dashboard to view full ticket history.</p>
             </div>
@@ -199,7 +203,7 @@ export async function POST(req: NextRequest) {
 
 export async function PATCH(req: NextRequest) {
   try {
-    const { user, response } = await verifyApiAuth(req, ["admin", "staff", "super_admin"]);
+    const { user, response } = await verifyApiPermission(req, "support.manage");
     if (response || !user) return response!;
 
     const body = await req.json();

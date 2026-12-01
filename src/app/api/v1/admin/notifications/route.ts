@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { successResponse, errorResponse } from "@/lib/api/response";
-import { verifyApiAuth } from "@/lib/auth/rbac";
+import { verifyApiPermission } from "@/lib/auth/rbac";
 import { createServiceSupabaseClient } from "@/lib/supabase/server";
 
 export interface SystemNotification {
@@ -16,7 +16,7 @@ export interface SystemNotification {
 
 export async function GET(req: NextRequest) {
   try {
-    const { user, response } = await verifyApiAuth(req, ["admin", "staff", "super_admin"]);
+    const { user, response } = await verifyApiPermission(req, "dashboard.read");
     if (response || !user) return response!;
 
     const { searchParams } = new URL(req.url);
@@ -161,7 +161,7 @@ export async function GET(req: NextRequest) {
 
 export async function PATCH(req: NextRequest) {
   try {
-    const { user, response } = await verifyApiAuth(req, ["admin", "staff", "super_admin"]);
+    const { user, response } = await verifyApiPermission(req, "dashboard.read");
     if (response || !user) return response!;
 
     const body = await req.json().catch(() => ({}));

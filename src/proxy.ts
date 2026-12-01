@@ -29,10 +29,13 @@ export async function proxy(request: NextRequest) {
     const trustedOrigins = [
       process.env.NEXT_PUBLIC_SITE_URL,
       process.env.NEXT_PUBLIC_ADMIN_URL,
+      "https://aurevia-premium-rentals-admin-chi.vercel.app",
       "http://localhost:3000",
       "http://localhost:3001",
+      "http://localhost:3002",
       "http://127.0.0.1:3000",
       "http://127.0.0.1:3001",
+      "http://127.0.0.1:3002",
     ].filter(Boolean) as string[];
 
     const isAllowedOrigin =

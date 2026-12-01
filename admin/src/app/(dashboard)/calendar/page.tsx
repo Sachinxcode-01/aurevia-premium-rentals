@@ -35,7 +35,17 @@ interface UnitSchedule {
 }
 
 export default function AdminFleetCalendarPage() {
-  const [currentDate, setCurrentDate] = useState(new Date(2026, 7, 1)); // August 2026
+  const [currentDate, setCurrentDate] = useState(() => {
+    const todayParts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Kolkata",
+      year: "numeric",
+      month: "2-digit",
+    })
+      .format(new Date())
+      .split("-")
+      .map(Number);
+    return new Date(todayParts[0], todayParts[1] - 1, 1);
+  });
   const [filterCategory, setFilterCategory] = useState("all");
   const [filterStatus, setFilterStatus] = useState("all");
   const [search, setSearch] = useState("");
@@ -64,104 +74,69 @@ export default function AdminFleetCalendarPage() {
       const invList = invRes.success && Array.isArray(invRes.data) ? invRes.data : [];
       const bookList = bookRes.success && Array.isArray(bookRes.data) ? bookRes.data : [];
 
-      // Fallback mock inventory if database is empty
-      const units: UnitSchedule[] = (invList.length > 0 ? invList : [
-        {
-          id: "INV-001",
-          name: "Canon EOS R5 C Cinema Camera",
-          brand: "Canon",
-          serialNumber: "CN-R5C-88421",
-          category: "camera",
-          product: { daily_price: 4999 },
-          status: "AVAILABLE",
-        },
-        {
-          id: "INV-002",
-          name: "Sony FX6 Full-Frame Cinema Camera",
-          brand: "Sony",
-          serialNumber: "SN-FX6-99320",
-          category: "camera",
-          product: { daily_price: 5500 },
-          status: "RENTED",
-        },
-        {
-          id: "INV-003",
-          name: "RED Komodo 6K Digital Cinema Pack",
-          brand: "RED",
-          serialNumber: "RED-KM-7721",
-          category: "camera",
-          product: { daily_price: 6500 },
-          status: "RENTED",
-        },
-        {
-          id: "INV-004",
-          name: "ARRI Alexa Mini LF Cinema Rig",
-          brand: "ARRI",
-          serialNumber: "ARRI-LF-0091",
-          category: "camera",
-          product: { daily_price: 12500 },
-          status: "MAINTENANCE",
-        },
-      ]).map((u: any, idx: number) => {
+      const units: UnitSchedule[] = invList.map((u: any, idx: number) => {
         const unitEvents: UnitSchedule["events"] = [];
+        const unitId = u.id;
+        const unitProductId = u.product_id || u.productId;
 
-        // Match real database bookings for this unit
+        // Match real database bookings assigned to this unit or product
         bookList.forEach((b: any) => {
+          if (b.status === "cancelled" || b.status === "rejected" || b.status === "completed") return;
+          const items = Array.isArray(b.booking_items) ? b.booking_items : Array.isArray(b.items) ? b.items : [];
+          const matchesUnit = items.some(
+            (bi: any) =>
+              (bi.inventory_unit_id && bi.inventory_unit_id === unitId) ||
+              (bi.inventoryUnitId && bi.inventoryUnitId === unitId) ||
+              (!bi.inventory_unit_id && !bi.inventoryUnitId && unitProductId && (bi.product_id === unitProductId || bi.productId === unitProductId))
+          );
+          if (!matchesUnit) return;
+
           unitEvents.push({
-            id: b.id || `evt-b-${idx}`,
-            type: b.status === "rented" ? "RENTED" : "RESERVED",
+            id: `${b.id || idx}-${unitId}`,
+            type: b.status === "rented" || b.status === "picked_up" ? "RENTED" : "RESERVED",
             title: b.contact_name || b.contactName || "Reserved Renter",
-            subtitle: b.reference_code || b.referenceCode || "AV-2026",
-            startDate: b.start_date || b.startDate || "2026-08-10",
-            endDate: b.end_date || b.endDate || "2026-08-16",
+            subtitle: b.reference_code || b.referenceCode || b.id,
+            startDate: b.start_date || b.startDate,
+            endDate: b.end_date || b.endDate,
             customerName: b.contact_name || b.contactName,
             customerPhone: b.contact_phone || b.contactPhone,
             bookingRef: b.reference_code || b.referenceCode,
           });
         });
 
-        // Add mock timeline entries if events array is empty for preview
-        if (unitEvents.length === 0) {
-          if (idx % 3 === 0) {
-            unitEvents.push({
-              id: `evt-${idx}-1`,
-              type: "RENTED",
-              title: "Aswin Kumar (Ad Shoot)",
-              subtitle: "AV-2026-8812",
-              startDate: "2026-08-04",
-              endDate: "2026-08-12",
-              customerName: "Aswin Kumar",
-              customerPhone: "+91 98765 43210",
-              bookingRef: "AV-2026-8812",
-            });
-          } else if (idx % 3 === 1) {
-            unitEvents.push({
-              id: `evt-${idx}-2`,
-              type: "MAINTENANCE",
-              title: "Sensor Cleaning & Calibration",
-              subtitle: "Scheduled Servicing",
-              startDate: "2026-08-14",
-              endDate: "2026-08-18",
-            });
-          }
+        if (u.status === "maintenance" || u.status === "under_maintenance" || u.status === "MAINTENANCE") {
+          const todayStr = new Intl.DateTimeFormat("en-CA", {
+            timeZone: "Asia/Kolkata",
+            year: "numeric",
+            month: "2-digit",
+            day: "2-digit",
+          }).format(new Date());
+          unitEvents.push({
+            id: `maint-${unitId}`,
+            type: "MAINTENANCE",
+            title: "Maintenance Hold",
+            subtitle: u.notes || "Scheduled Servicing",
+            startDate: todayStr,
+            endDate: todayStr,
+          });
         }
 
         return {
           id: u.id,
-          name: u.name || u.product?.name || "Cinema Camera Equipment",
+          name: u.name || u.product?.name || "Cinema Equipment",
           brand: u.brand || u.name?.split(" ")[0] || "Aurevia",
-          serialNumber: u.serial_number || u.serialNumber || `SN-AUR-${1000 + idx}`,
+          serialNumber: u.serial_number || u.serialNumber || "UNASSIGNED",
           category: u.category || "camera",
-          dailyPrice: u.product?.daily_price || u.dailyPrice || 4999,
-          status: u.status || "AVAILABLE",
-          image: u.image || "https://images.unsplash.com/photo-1516035069371-29a1b244cc32?q=80&w=400",
+          dailyPrice: Number(u.product?.daily_price || u.dailyPrice || 0),
+          status: String(u.status || "AVAILABLE").toUpperCase() as UnitSchedule["status"],
+          image: u.image || u.product?.image_url || "https://images.unsplash.com/photo-1516035069371-29a1b244cc32?q=80&w=400",
           events: unitEvents,
         };
       });
 
       setFleetUnits(units);
     } catch {
-      // Graceful fallback
+      setFleetUnits([]);
     } finally {
       setLoading(false);
     }

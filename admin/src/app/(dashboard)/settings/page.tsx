@@ -25,13 +25,13 @@ interface SettingsForm {
 }
 
 const INITIAL_STATE: SettingsForm = {
-  minDeposit: 2000,
-  lateFeeHourly: 500,
+  minDeposit: 0,
+  lateFeeHourly: 150,
   gstRate: 18,
-  cancellationWindowHours: 24,
-  conciergePhone: "+91 91138 27339",
+  cancellationWindowHours: 48,
+  conciergePhone: "+91 96869 09048",
   supportEmail: "concierge@aurevia.com",
-  studioAddress: "Near DC Office, Gadag - 582101, Karnataka",
+  studioAddress: "AUREVIA Studio Vault, Javalli Galli, Gadag Main Road, Gadag, Karnataka 582101, India",
   autoMaintenanceHold: true,
   maintenanceThresholdDays: 30,
   enableEmailAlerts: true,
@@ -50,9 +50,17 @@ export default function AdminSettingsPage() {
       const res = await adminApiClient.settings.get();
       if (res.success && res.data) {
         setForm((prev) => ({ ...prev, ...res.data }));
+      } else {
+        setFeedback({
+          type: "error",
+          message: res.error?.message || res.message || "Unable to load live operational settings from backend.",
+        });
       }
-    } catch {
-      // Use initial state fallback
+    } catch (err: any) {
+      setFeedback({
+        type: "error",
+        message: err?.message || "Network error while loading live operational settings.",
+      });
     } finally {
       setLoading(false);
     }

@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
+import { isAdminStaffRole } from "@/lib/auth/roles";
 
 export async function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
@@ -14,7 +15,10 @@ export async function proxy(request: NextRequest) {
   response.headers.set("X-Frame-Options", "DENY");
   response.headers.set("X-Content-Type-Options", "nosniff");
   response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
-  response.headers.set("X-XSS-Protection", "1; mode=block");
+  response.headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  if (process.env.NODE_ENV === "production") {
+    response.headers.set("Strict-Transport-Security", "max-age=63072000; includeSubDomains; preload");
+  }
 
   // Allow static files, auth callback, and admin-login without auth redirection
   if (
@@ -28,11 +32,17 @@ export async function proxy(request: NextRequest) {
     return response;
   }
 
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "https://uoutovqmmxzawhvpahcg.supabase.co";
-  const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
+  const supabaseKey =
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+    "";
 
-  if (!supabaseUrl || supabaseUrl.includes("your-project-id")) {
-    return response;
+  if (!supabaseUrl || !supabaseKey || supabaseUrl.includes("your-project-id")) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/admin-login";
+    url.searchParams.set("error", "unconfigured");
+    return NextResponse.redirect(url);
   }
 
   // Quick check: does the request carry any Supabase auth cookies?
@@ -123,7 +133,7 @@ export async function proxy(request: NextRequest) {
 
   const role = profile.role;
 
-  if (!["admin", "staff", "super_admin"].includes(role)) {
+  if (!isAdminStaffRole(role)) {
     return await denyAccess("insufficient_permissions");
   }
 

@@ -8,7 +8,9 @@ export type SecurityEventType =
   | "GOOGLE_ADMIN_LOGIN"
   | "UNAUTHORIZED_ACCESS_ATTEMPT"
   | "RATE_LIMIT_EXCEEDED"
-  | "ADMIN_LOGOUT";
+  | "ADMIN_LOGOUT"
+  | "ADMIN_LOGOUT_ALL_DEVICES"
+  | "ADMIN_PASSWORD_RESET_REQUESTED";
 
 export interface AuditLogPayload {
   eventType: SecurityEventType;
@@ -22,10 +24,10 @@ export interface AuditLogPayload {
 
 export async function logSecurityEvent(payload: AuditLogPayload): Promise<void> {
   try {
-    const url = process.env.NEXT_PUBLIC_SUPABASE_URL || "https://uoutovqmmxzawhvpahcg.supabase.co";
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
     const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
-    
-    if (!url || !key) return;
+
+    if (!url || !key || url.includes("placeholder") || key.includes("placeholder")) return;
 
     const supabase = createSupabaseClient(url, key);
 

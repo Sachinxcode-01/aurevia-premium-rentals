@@ -4,6 +4,7 @@ import { createClient } from "@/utils/supabase/server";
 import { cookies } from "next/headers";
 import { checkRateLimit, recordFailedAttempt, resetRateLimit } from "@/lib/rateLimit";
 import { logSecurityEvent } from "@/lib/auditLogger";
+import { isAdminStaffRole } from "@/lib/auth/roles";
 
 export interface AdminAuthResult {
   success: boolean;
@@ -56,16 +57,16 @@ export async function adminSignInWithPasswordAction(
       };
     }
 
-    // 3. Verify RBAC Admin/Staff Role
+    // 3. Verify RBAC Admin/Staff Role strictly from profiles table (never trust user_metadata)
     const { data: profile } = await supabase
       .from("profiles")
       .select("role")
       .eq("id", authData.user.id)
       .single();
 
-    const role = profile?.role || authData.user.user_metadata?.role || "customer";
+    const role = profile?.role || "customer";
 
-    if (!["admin", "staff", "super_admin"].includes(role)) {
+    if (!isAdminStaffRole(role)) {
       await supabase.auth.signOut();
       recordFailedAttempt(rateLimitKey);
       await logSecurityEvent({
@@ -194,5 +195,63 @@ export async function adminSignOutAction(): Promise<AdminAuthResult> {
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : "Sign out error";
     return { success: false, error: msg };
+  }
+}
+
+export async function adminSignOutAllDevicesAction(): Promise<AdminAuthResult> {
+  try {
+    const cookieStore = await cookies();
+    const supabase = createClient(cookieStore);
+    const { data: { user } } = await supabase.auth.getUser();
+
+    if (user) {
+      await logSecurityEvent({
+        eventType: "ADMIN_LOGOUT_ALL_DEVICES",
+        userId: user.id,
+        email: user.email,
+        severity: "WARNING",
+      });
+    }
+
+    await supabase.auth.signOut({ scope: "global" });
+    return { success: true };
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : "Global sign out error";
+    return { success: false, error: msg };
+  }
+}
+
+export async function adminRequestPasswordResetAction(email: string): Promise<AdminAuthResult> {
+  const cleanEmail = email.toLowerCase().trim();
+  if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    return { success: false, error: "Please enter a valid administrative email address." };
+  }
+
+  const rateLimitKey = `admin_reset:${cleanEmail}`;
+  const rateCheck = checkRateLimit(rateLimitKey);
+  if (!rateCheck.allowed) {
+    return { success: false, error: rateCheck.message };
+  }
+  recordFailedAttempt(rateLimitKey);
+
+  try {
+    const cookieStore = await cookies();
+    const supabase = createClient(cookieStore);
+    const origin = process.env.NEXT_PUBLIC_ADMIN_URL ?? process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3002";
+
+    await supabase.auth.resetPasswordForEmail(cleanEmail, {
+      redirectTo: `${origin}/auth/callback?next=/profile`,
+    });
+
+    await logSecurityEvent({
+      eventType: "ADMIN_PASSWORD_RESET_REQUESTED",
+      email: cleanEmail,
+      severity: "INFO",
+    });
+
+    return { success: true };
+  } catch {
+    // Always return uniform response to prevent account enumeration
+    return { success: true };
   }
 }

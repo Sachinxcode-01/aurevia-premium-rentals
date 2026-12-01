@@ -1,8 +1,21 @@
 import { NextRequest } from "next/server";
 import { createServerSupabaseClient, createServiceSupabaseClient } from "../supabase/server";
 import { errorResponse } from "../api/response";
+import {
+  ROLE_PERMISSIONS,
+  hasPermission,
+  type UserRole,
+  type Permission,
+} from "./permissions";
 
-export type UserRole = "customer" | "staff" | "admin" | "super_admin";
+export { ROLE_PERMISSIONS, hasPermission, type UserRole, type Permission };
+
+export async function verifyApiPermission(req: NextRequest, permission: Permission) {
+  const allowedRoles = (Object.keys(ROLE_PERMISSIONS) as UserRole[]).filter((r) =>
+    hasPermission(r, permission)
+  );
+  return verifyApiAuth(req, allowedRoles);
+}
 
 export interface AuthenticatedUser {
   id: string;
@@ -54,13 +67,12 @@ export async function verifyApiAuth(
       .single();
 
     if (!profile) {
-      // Fallback if profile row isn't initialized yet
-      const defaultRole: UserRole = (authUser.user_metadata?.role as UserRole) || "customer";
+      // Never trust user_metadata for authorization roles; uninitialized profiles default to customer
       const user: AuthenticatedUser = {
         id: authUser.id,
         email: authUser.email || "",
         fullName: authUser.user_metadata?.full_name || "User",
-        role: defaultRole,
+        role: "customer",
         phone: authUser.phone,
       };
 

@@ -1,12 +1,16 @@
 "use client";
 
 import React, { useState, useEffect, Suspense } from "react";
-import { Lock, Mail, ArrowRight, Loader2, AlertTriangle } from "lucide-react";
+import { Lock, Mail, ArrowRight, Loader2, AlertTriangle, KeyRound } from "lucide-react";
 import { motion } from "motion/react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { adminSignInWithPasswordAction, adminSignInWithGoogleAction, adminVerifyMFAAction } from "@/lib/actions/adminAuth";
+import {
+  adminSignInWithPasswordAction,
+  adminSignInWithGoogleAction,
+  adminVerifyMFAAction,
+  adminRequestPasswordResetAction,
+} from "@/lib/actions/adminAuth";
 import { AdminLogo } from "@/components/ui/AdminLogo";
-import { KeyRound, ShieldCheck } from "lucide-react";
 
 function AdminLoginForm() {
   const router = useRouter();
@@ -17,11 +21,13 @@ function AdminLoginForm() {
   const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // MFA State
+  // MFA & Password Reset State
   const [showMFA, setShowMFA] = useState(false);
   const [mfaFactorId, setMfaFactorId] = useState("");
   const [mfaCode, setMfaCode] = useState("");
   const [mfaLoading, setMfaLoading] = useState(false);
+  const [showReset, setShowReset] = useState(false);
+  const [resetSent, setResetSent] = useState<string | null>(null);
 
   useEffect(() => {
     const errParam = searchParams.get("error");
@@ -255,76 +261,97 @@ function AdminLoginForm() {
               </div>
             </div>
 
-            <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
               <label className="text-[11px] font-mono text-[#9a9995] uppercase tracking-wider">
                 Security Password
               </label>
-              <div className="relative">
-                <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#9a9995]" size={16} />
-                <input
-                  type="password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••••••"
-                  className="w-full bg-[#070707] border border-white/10 rounded-xl pl-10 pr-4 py-2.5 text-xs text-[#f5f1e8] placeholder-[#9a9995]/50 focus:outline-none focus:border-[#d8b36a]/60 transition"
-                />
-              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowReset((v) => !v);
+                  setResetSent(null);
+                  setError(null);
+                }}
+                className="text-[10px] font-mono text-[#d8b36a] hover:underline cursor-pointer"
+              >
+                {showReset ? "Back to Password" : "Forgot password?"}
+              </button>
             </div>
+            {showReset ? (
+              <div className="space-y-3 pt-1">
+                {resetSent ? (
+                  <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs font-mono">
+                    {resetSent}
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={loading}
+                    onClick={async () => {
+                      setLoading(true);
+                      setError(null);
+                      const res = await adminRequestPasswordResetAction(email);
+                      setLoading(false);
+                      if (res.success) {
+                        setResetSent("If an authorized administrative account matches that email, a reset link has been sent.");
+                      } else {
+                        setError(res.error || "Unable to send password reset email.");
+                      }
+                    }}
+                    className="w-full bg-[#d8b36a] hover:bg-[#b98a43] text-[#070707] font-semibold text-xs py-3 px-4 rounded-xl flex items-center justify-center gap-2 transition duration-200 disabled:opacity-50 cursor-pointer"
+                  >
+                    {loading ? <Loader2 size={16} className="animate-spin" /> : null}
+                    <span>SEND PASSWORD RESET LINK</span>
+                  </button>
+                )}
+              </div>
+            ) : (
+              <>
+                <div className="space-y-1.5">
+                  <div className="relative">
+                    <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#9a9995]" size={16} />
+                    <input
+                      type="password"
+                      required
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="••••••••••••"
+                      className="w-full bg-[#070707] border border-white/10 rounded-xl pl-10 pr-4 py-2.5 text-xs text-[#f5f1e8] placeholder-[#9a9995]/50 focus:outline-none focus:border-[#d8b36a]/60 transition"
+                    />
+                  </div>
+                </div>
 
-            <button
-              type="submit"
-              disabled={loading || googleLoading}
-              className="w-full mt-2 bg-[#d8b36a] hover:bg-[#b98a43] text-[#070707] font-semibold text-xs py-3 px-4 rounded-xl flex items-center justify-center gap-2 transition duration-200 shadow-lg shadow-[#d8b36a]/10 disabled:opacity-50 cursor-pointer"
-            >
-              {loading ? (
-                <>
-                  <Loader2 size={16} className="animate-spin" />
-                  <span>AUTHENTICATING SERVER SESSION...</span>
-                </>
-              ) : (
-                <>
-                  <span>SIGN IN SECURELY</span>
-                  <ArrowRight size={14} />
-                </>
-              )}
-            </button>
+                <button
+                  type="submit"
+                  disabled={loading || googleLoading}
+                  className="w-full mt-2 bg-[#d8b36a] hover:bg-[#b98a43] text-[#070707] font-semibold text-xs py-3 px-4 rounded-xl flex items-center justify-center gap-2 transition duration-200 shadow-lg shadow-[#d8b36a]/10 disabled:opacity-50 cursor-pointer"
+                >
+                  {loading ? (
+                    <>
+                      <Loader2 size={16} className="animate-spin" />
+                      <span>AUTHENTICATING SERVER SESSION...</span>
+                    </>
+                  ) : (
+                    <>
+                      <span>SIGN IN SECURELY</span>
+                      <ArrowRight size={14} />
+                    </>
+                  )}
+                </button>
+              </>
+            )}
           </form>
         </>
       )}
 
-      {/* Footer Security Badges & Quick Demo Fill */}
+      {/* Footer Security Badges */}
       <div className="space-y-2 pt-4 border-t border-white/5">
-        <button
-          type="button"
-          onClick={() => {
-            setEmail("premmundargi135@gmail.com");
-            setPassword("AureviaAdmin@2026");
-          }}
-          className="w-full py-2 px-3 bg-[#070707] hover:bg-white/5 border border-[#d8b36a]/30 rounded-xl text-left text-[11px] font-mono text-[#d8b36a] flex items-center justify-between cursor-pointer transition"
-        >
-          <span>Fill Admin Credentials (Prem)</span>
-          <span className="text-[10px] text-white/50">Click to fill</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            setEmail("sachiii8827@gmail.com");
-            setPassword("AureviaStaff@2026");
-          }}
-          className="w-full py-2 px-3 bg-[#070707] hover:bg-white/5 border border-white/10 rounded-xl text-left text-[11px] font-mono text-[#9a9995] flex items-center justify-between cursor-pointer transition"
-        >
-          <span>Fill Staff Credentials (Sachin)</span>
-          <span className="text-[10px] text-white/50">Click to fill</span>
-        </button>
-
         <div className="flex items-center justify-between text-[10px] font-mono text-[#9a9995]/60 pt-1">
           <span className="flex items-center gap-1.5">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
             RBAC &amp; RATE-LIMIT PROTECTED
           </span>
-          <span>SSL 256-BIT ENCRYPTED</span>
+          <span>AUTHORIZED STAFF ONLY</span>
         </div>
       </div>
     </motion.div>
@@ -335,11 +362,11 @@ export default function AdminLoginPage() {
   return (
     <div className="relative min-h-screen bg-[#070707] text-[#f5f1e8] flex items-center justify-center p-4 overflow-hidden">
       {/* Ambient background lighting */}
-      <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[600px] h-[600px] bg-[#d8b36a]/5 rounded-full blur-3xl pointer-events-none" />
+      <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-150 h-150 bg-[#d8b36a]/5 rounded-full blur-3xl pointer-events-none" />
       <div className="absolute bottom-10 right-10 w-96 h-96 bg-[#b98a43]/5 rounded-full blur-3xl pointer-events-none" />
 
       {/* Decorative Grid Lines */}
-      <div className="absolute inset-0 bg-[linear-gradient(to_right,#ffffff05_1px,transparent_1px),linear-gradient(to_bottom,#ffffff05_1px,transparent_1px)] bg-[size:4rem_4rem] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_50%,#000_70%,transparent_100%)] pointer-events-none" />
+      <div className="absolute inset-0 bg-[linear-gradient(to_right,#ffffff05_1px,transparent_1px),linear-gradient(to_bottom,#ffffff05_1px,transparent_1px)] bg-size-[4rem_4rem] mask-[radial-gradient(ellipse_60%_50%_at_50%_50%,#000_70%,transparent_100%)] pointer-events-none" />
 
       <Suspense fallback={
         <div className="p-8 bg-[#121212] rounded-2xl border border-white/10 text-center font-mono text-xs text-gray-400">

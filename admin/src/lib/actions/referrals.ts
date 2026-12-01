@@ -3,6 +3,7 @@
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { createClient } from "@/utils/supabase/server";
+import { isAdminStaffRole } from "@/lib/auth/roles";
 
 export interface ReferralRecord {
   id: string;
@@ -26,49 +27,43 @@ export interface ReferralActionResult {
 }
 
 function getServiceSupabase() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL || "https://uoutovqmmxzawhvpahcg.supabase.co";
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url || !key) {
+    throw new Error("Supabase configuration is missing for referral operations.");
+  }
   return createSupabaseClient(url, key);
 }
 
-const MOCK_ADMIN_REFERRALS: ReferralRecord[] = [
-  {
-    id: "ref-101",
-    referrer_id: "usr-prem",
-    referred_name: "Rahul Sharma (Cinematographer)",
-    referred_email: "rahul.sharma@cinema.in",
-    code_used: "AUREVIA-REF-PREM",
-    status: "completed",
-    reward_amount: 500,
-    friend_discount: 200,
-    booking_id: "BK-84920",
-    created_at: new Date(Date.now() - 3600000 * 2).toISOString(),
-    updated_at: new Date(Date.now() - 3600000 * 2).toISOString(),
-  },
-  {
-    id: "ref-102",
-    referrer_id: "usr-prem",
-    referred_name: "Priya Verma (Director)",
-    referred_email: "priya.v@studio.in",
-    code_used: "AUREVIA-REF-PREM",
-    status: "pending",
-    reward_amount: 500,
-    friend_discount: 200,
-    booking_id: "BK-84921",
-    created_at: new Date(Date.now() - 3600000 * 5).toISOString(),
-    updated_at: new Date(Date.now() - 3600000 * 5).toISOString(),
-  },
-];
+async function authorizeAdminStaff(): Promise<{ authorized: boolean; error?: string }> {
+  const cookieStore = await cookies();
+  const supabase = createClient(cookieStore);
+  const { data: { user } } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { authorized: false, error: "Not authenticated" };
+  }
+
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("role")
+    .eq("id", user.id)
+    .single();
+
+  const role = profile?.role || "customer";
+  if (!isAdminStaffRole(role)) {
+    return { authorized: false, error: "Forbidden: administrative privileges required." };
+  }
+
+  return { authorized: true };
+}
 
 // ─── Fetch All Referrals (Admin) ──────────────────────────────
 export async function getAdminReferralsAction(): Promise<ReferralActionResult> {
   try {
-    const cookieStore = await cookies();
-    const supabase = createClient(cookieStore);
-    const { data: { user } } = await supabase.auth.getUser();
-
-    if (!user) {
-      return { success: false, error: "Not authenticated" };
+    const auth = await authorizeAdminStaff();
+    if (!auth.authorized) {
+      return { success: false, error: auth.error };
     }
 
     const serviceSupabase = getServiceSupabase();
@@ -78,24 +73,13 @@ export async function getAdminReferralsAction(): Promise<ReferralActionResult> {
       .order("created_at", { ascending: false });
 
     if (error) {
-      // Graceful fallback if table referrals is missing in schema cache
-      if (
-        error.message.includes("public.referrals") ||
-        error.message.includes("schema cache") ||
-        error.code === "42P01"
-      ) {
-        return { success: true, referrals: MOCK_ADMIN_REFERRALS };
-      }
-      return { success: false, error: error.message };
+      return { success: false, error: error.message, referrals: [] };
     }
 
     return { success: true, referrals: (data as ReferralRecord[]) || [] };
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : "Failed to fetch admin referrals";
-    if (msg.includes("public.referrals") || msg.includes("schema cache")) {
-      return { success: true, referrals: MOCK_ADMIN_REFERRALS };
-    }
-    return { success: false, error: msg };
+    return { success: false, error: msg, referrals: [] };
   }
 }
 
@@ -106,6 +90,15 @@ export async function updateReferralStatusAction(
   notes?: string
 ): Promise<ReferralActionResult> {
   try {
+    const auth = await authorizeAdminStaff();
+    if (!auth.authorized) {
+      return { success: false, error: auth.error };
+    }
+
+    if (!referralId) {
+      return { success: false, error: "referralId is required." };
+    }
+
     const serviceSupabase = getServiceSupabase();
 
     const { error } = await serviceSupabase
@@ -118,22 +111,12 @@ export async function updateReferralStatusAction(
       .eq("id", referralId);
 
     if (error) {
-      if (
-        error.message.includes("public.referrals") ||
-        error.message.includes("schema cache") ||
-        error.code === "42P01"
-      ) {
-        return { success: true };
-      }
       return { success: false, error: error.message };
     }
 
     return { success: true };
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : "Failed to update referral status";
-    if (msg.includes("public.referrals") || msg.includes("schema cache")) {
-      return { success: true };
-    }
     return { success: false, error: msg };
   }
 }
