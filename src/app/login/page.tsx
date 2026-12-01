@@ -63,10 +63,22 @@ function LoginPageContent() {
       setSuccess(true);
       toast.success("Welcome back to AUREVIA.");
       setTimeout(() => {
-        const safeRedirect =
-          redirectPath.startsWith("/") && !redirectPath.startsWith("//")
-            ? redirectPath
-            : "/dashboard";
+        let safeRedirect = "/dashboard";
+        if (
+          redirectPath &&
+          redirectPath.startsWith("/") &&
+          !/^\/[\\/]/.test(redirectPath) &&
+          !redirectPath.includes("\\")
+        ) {
+          try {
+            const parsed = new URL(redirectPath, window.location.origin);
+            if (parsed.origin === window.location.origin) {
+              safeRedirect = `${parsed.pathname}${parsed.search}${parsed.hash}`;
+            }
+          } catch {
+            safeRedirect = "/dashboard";
+          }
+        }
         router.push(safeRedirect);
       }, 800);
     } else {

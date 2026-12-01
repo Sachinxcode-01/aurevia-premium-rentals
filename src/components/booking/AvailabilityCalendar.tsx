@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, CheckCircle } from "lucide-react";
 import { getTodayIST } from "@/lib/utils/currency";
 
@@ -11,13 +11,22 @@ interface AvailabilityCalendarProps {
   onDateSelect?: (startDate: string, endDate: string) => void;
 }
 
+function getMsUntilNextISTMidnight(): number {
+  const now = new Date();
+  const istString = now.toLocaleString("en-US", { timeZone: "Asia/Kolkata" });
+  const istNow = new Date(istString);
+  const nextMidnight = new Date(istNow);
+  nextMidnight.setHours(24, 0, 5, 0);
+  return Math.max(1000, nextMidnight.getTime() - istNow.getTime());
+}
+
 export default function AvailabilityCalendar({
   productId,
   productName = "Camera Equipment",
   bookedDates = [],
   onDateSelect,
 }: AvailabilityCalendarProps) {
-  const todayIST = useMemo(() => getTodayIST(), []);
+  const [todayIST, setTodayIST] = useState<string>(() => getTodayIST());
   const [todayYear, todayMonth] = todayIST.split("-").map(Number);
 
   const [currentMonth, setCurrentMonth] = useState(
@@ -27,6 +36,49 @@ export default function AvailabilityCalendar({
   const [selectedEnd, setSelectedEnd] = useState<string | null>(null);
   const [rangeError, setRangeError] = useState<string | null>(null);
   const [liveCheckStatus, setLiveCheckStatus] = useState<string | null>(null);
+
+  const activeRequestRef = useRef<{
+    seq: number;
+    productId?: string;
+    start: string | null;
+    end: string | null;
+    controller?: AbortController;
+  }>({ seq: 0, productId, start: null, end: null });
+
+  // Refresh todayIST at each IST day boundary and when tab regains focus
+  useEffect(() => {
+    let timeoutId: ReturnType<typeof setTimeout>;
+    const syncIST = () => {
+      const latest = getTodayIST();
+      setTodayIST((prev) => (prev === latest ? prev : latest));
+      timeoutId = setTimeout(syncIST, getMsUntilNextISTMidnight());
+    };
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        const latest = getTodayIST();
+        setTodayIST((prev) => (prev === latest ? prev : latest));
+      }
+    };
+    timeoutId = setTimeout(syncIST, getMsUntilNextISTMidnight());
+    document.addEventListener("visibilitychange", handleVisibility);
+    return () => {
+      clearTimeout(timeoutId);
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
+  }, []);
+
+  // Invalidate any pending check when productId changes
+  useEffect(() => {
+    activeRequestRef.current.controller?.abort();
+    activeRequestRef.current = {
+      seq: activeRequestRef.current.seq + 1,
+      productId,
+      start: selectedStart,
+      end: selectedEnd,
+    };
+    setRangeError(null);
+    setLiveCheckStatus(null);
+  }, [productId, selectedStart, selectedEnd]);
 
   const year = currentMonth.getFullYear();
   const month = currentMonth.getMonth();
@@ -51,48 +103,96 @@ export default function AvailabilityCalendar({
     });
   };
 
-  const verifyRangeLive = async (startStr: string, endStr: string) => {
+  const invalidatePendingChecks = (nextStart: string | null, nextEnd: string | null) => {
+    activeRequestRef.current.controller?.abort();
+    const nextSeq = activeRequestRef.current.seq + 1;
+    activeRequestRef.current = {
+      seq: nextSeq,
+      productId,
+      start: nextStart,
+      end: nextEnd,
+    };
+    return nextSeq;
+  };
+
+  const verifyRangeLive = async (startStr: string, endStr: string, seq: number) => {
     if (!productId) return;
+    const controller = new AbortController();
+    activeRequestRef.current.controller = controller;
+
     try {
       const res = await fetch(
-        `/api/v1/availability?equipmentId=${encodeURIComponent(productId)}&pickupDate=${encodeURIComponent(startStr)}&returnDate=${encodeURIComponent(endStr)}`
+        `/api/v1/availability?equipmentId=${encodeURIComponent(productId)}&pickupDate=${encodeURIComponent(startStr)}&returnDate=${encodeURIComponent(endStr)}`,
+        { signal: controller.signal }
       );
-      if (res.ok) {
-        const json = await res.json();
-        const available = json?.data?.isAvailable;
-        const availableUnits = json?.data?.availableUnits;
-        if (available === false) {
-          setRangeError(json?.data?.reason || "Selected dates are unavailable in live inventory.");
-          setLiveCheckStatus(null);
-        } else if (typeof availableUnits === "number") {
-          setLiveCheckStatus(`${availableUnits} unit(s) available for selected dates`);
-        }
+      if (!res.ok) return;
+      const json = await res.json();
+
+      // Apply response only if product and dates still match the active selection
+      const current = activeRequestRef.current;
+      if (
+        current.seq !== seq ||
+        current.productId !== productId ||
+        current.start !== startStr ||
+        current.end !== endStr
+      ) {
+        return;
       }
-    } catch {
+
+      const available = json?.data?.isAvailable;
+      const availableUnits = json?.data?.availableUnits;
+      if (available === false) {
+        setRangeError(json?.data?.reason || "Selected dates are unavailable in live inventory.");
+        setLiveCheckStatus(null);
+      } else if (typeof availableUnits === "number") {
+        setRangeError(null);
+        setLiveCheckStatus(`${availableUnits} unit(s) available for selected dates`);
+      }
+    } catch (err: unknown) {
+      if (err instanceof Error && err.name === "AbortError") return;
       // Non-blocking UI hint; authoritative validation happens at order/booking creation
     }
   };
 
   const handleDateClick = (dayStr: string) => {
-    if (dayStr < todayIST || bookedDates.includes(dayStr)) return;
+    const currentTodayIST = getTodayIST();
+    if (currentTodayIST !== todayIST) {
+      setTodayIST(currentTodayIST);
+    }
+
+    if (dayStr < currentTodayIST || bookedDates.includes(dayStr)) {
+      if (dayStr < currentTodayIST) {
+        invalidatePendingChecks(null, null);
+        setSelectedStart(null);
+        setSelectedEnd(null);
+        setRangeError("Past dates cannot be selected.");
+        setLiveCheckStatus(null);
+      }
+      return;
+    }
+
     setRangeError(null);
     setLiveCheckStatus(null);
 
-    if (!selectedStart || (selectedStart && selectedEnd)) {
+    if (!selectedStart || (selectedStart && selectedEnd) || selectedStart < currentTodayIST) {
+      invalidatePendingChecks(dayStr, null);
       setSelectedStart(dayStr);
       setSelectedEnd(null);
     } else {
       if (dayStr >= selectedStart) {
         if (rangeContainsBookedDate(selectedStart, dayStr)) {
+          invalidatePendingChecks(dayStr, null);
           setRangeError("Selected range overlaps with booked dates. Please choose another window.");
           setSelectedStart(dayStr);
           setSelectedEnd(null);
           return;
         }
+        const seq = invalidatePendingChecks(selectedStart, dayStr);
         setSelectedEnd(dayStr);
         if (onDateSelect) onDateSelect(selectedStart, dayStr);
-        void verifyRangeLive(selectedStart, dayStr);
+        void verifyRangeLive(selectedStart, dayStr, seq);
       } else {
+        invalidatePendingChecks(dayStr, null);
         setSelectedStart(dayStr);
         setSelectedEnd(null);
       }

@@ -18,6 +18,20 @@ interface GearClientDetailsProps {
   slug: string;
 }
 
+function readFavoritesSafe(): string[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = localStorage.getItem("favorites");
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed)
+      ? parsed.filter((id): id is string => typeof id === "string")
+      : [];
+  } catch {
+    return [];
+  }
+}
+
 export default function GearClientDetails({ product }: GearClientDetailsProps) {
   const router = useRouter();
   const { addToCart } = useCart();
@@ -28,12 +42,7 @@ export default function GearClientDetails({ product }: GearClientDetailsProps) {
   const [isFavorite, setIsFavorite] = useState(false);
 
   useEffect(() => {
-    try {
-      const favorites = JSON.parse(localStorage.getItem("favorites") || "[]") as string[];
-      setIsFavorite(favorites.includes(product.id));
-    } catch {
-      setIsFavorite(false);
-    }
+    setIsFavorite(readFavoritesSafe().includes(product.id));
   }, [product.id]);
 
   // Reservation Form State with dynamic default dates
@@ -130,7 +139,7 @@ export default function GearClientDetails({ product }: GearClientDetailsProps) {
   }, [startDate, endDate, product, rentalDays]);
 
   const toggleFavorite = () => {
-    const favorites = JSON.parse(localStorage.getItem("favorites") || "[]") as string[];
+    const favorites = readFavoritesSafe();
     let updated: string[];
     if (favorites.includes(product.id)) {
       updated = favorites.filter((id) => id !== product.id);
@@ -141,7 +150,11 @@ export default function GearClientDetails({ product }: GearClientDetailsProps) {
       setIsFavorite(true);
       toast.success("Added to favorites!");
     }
-    localStorage.setItem("favorites", JSON.stringify(updated));
+    try {
+      localStorage.setItem("favorites", JSON.stringify(updated));
+    } catch {
+      // Ignore storage quota errors
+    }
   };
 
   const handleAddToCart = () => {

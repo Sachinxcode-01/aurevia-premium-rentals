@@ -113,8 +113,13 @@ describe("Optical & Sensor Calculator Accuracy", () => {
     const spherical = calculateOpticalSpecs(ffSensor, 50, 1.0, 2.8, 3.0, 43.3);
     const anamorphic = calculateOpticalSpecs(ffSensor, 50, 2.0, 2.8, 3.0, 43.3);
     assert.ok(anamorphic.horizontalFovDeg > spherical.horizontalFovDeg);
+    assert.ok(anamorphic.diagonalFovDeg > spherical.diagonalFovDeg);
+    assert.equal(anamorphic.cropFactor, spherical.cropFactor);
+    assert.equal(anamorphic.hasVignetting, spherical.hasVignetting);
     // 2 * atan((36 * 2) / (2 * 50)) = 2 * atan(0.72) ~= 71.5 deg
     assert.ok(anamorphic.horizontalFovDeg > 71 && anamorphic.horizontalFovDeg < 72);
+    // 2 * atan(hypot(72, 24) / (2 * 50)) = 2 * atan(0.75894) ~= 74.4 deg
+    assert.ok(anamorphic.diagonalFovDeg > 74 && anamorphic.diagonalFovDeg < 75);
   });
 });
 
@@ -141,8 +146,8 @@ describe("Power & Media Calculator Accuracy", () => {
     assert.equal(metrics.dailyEnergyWh, 1000);
     assert.equal(metrics.dailyEnergyWithBufferWh, 1200);
     assert.equal(metrics.batteriesNeededPerDay, 8);
-    // 5h rolling = 18000s * 100MB/s = 1,800,000 MB = 1800 GB decimal, ~1758 GiB binary
+    // 5h rolling = 18000s * 100MB/s = 1,800,000 MB = 1800 GB decimal, ~1676 GiB binary
     assert.equal(metrics.totalDailyDataGB, 1800);
-    assert.equal(metrics.totalDailyDataGiB, 1758);
+    assert.equal(metrics.totalDailyDataGiB, 1676);
   });
 });

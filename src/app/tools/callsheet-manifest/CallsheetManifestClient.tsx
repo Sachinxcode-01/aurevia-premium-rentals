@@ -32,8 +32,35 @@ interface BookingOption {
   delivery_method?: string;
   booking_items?: Array<{
     quantity: number;
-    product?: { name?: string; slug?: string } | null;
+    product?: {
+      name?: string;
+      slug?: string;
+      category?: { name?: string; slug?: string } | null;
+    } | null;
   }>;
+}
+
+function mapProductCategoryToManifest(
+  rawName?: string,
+  rawSlug?: string
+): ManifestItem["category"] {
+  const combined = `${rawName || ""} ${rawSlug || ""}`.toLowerCase();
+  if (combined.includes("lens") || combined.includes("optic")) return "Optics & Lenses";
+  if (combined.includes("power") || combined.includes("batter")) return "Power & Battery";
+  if (combined.includes("monitor") || combined.includes("wireless") || combined.includes("audio")) {
+    return "Monitoring & Wireless";
+  }
+  if (
+    combined.includes("gimbal") ||
+    combined.includes("stabilizer") ||
+    combined.includes("tripod") ||
+    combined.includes("rig") ||
+    combined.includes("accessor") ||
+    combined.includes("light")
+  ) {
+    return "Support & Rigging";
+  }
+  return "Camera Body";
 }
 
 const PRESET_PACKAGES: { [key: string]: { title: string; items: ManifestItem[] } } = {
@@ -100,11 +127,14 @@ export default function CallsheetManifestClient() {
     setIsOfficialBooking(["approved", "ready_for_pickup", "rented", "paid", "confirmed"].includes(booking.status));
     setOrderRef(booking.reference_code || booking.id);
     setShootDates(`${booking.start_date} → ${booking.end_date}`);
-    if (booking.contact_name) setFirstAC(booking.contact_name);
+    setFirstAC(booking.contact_name || "");
 
     const mappedItems: ManifestItem[] = (booking.booking_items || []).map((bi, idx) => ({
       id: `${booking.id}-${idx}`,
-      category: "Camera Body",
+      category: mapProductCategoryToManifest(
+        bi.product?.category?.name,
+        bi.product?.category?.slug
+      ),
       name: bi.product?.name || `Booked Equipment #${idx + 1}`,
       serialNumber: "ASSIGNED AT HANDOVER",
       pelicanCaseNo: "PEL-TBD",

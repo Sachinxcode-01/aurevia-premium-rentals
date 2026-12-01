@@ -40,8 +40,9 @@ export function calculateOpticalSpecs(
   const vFovRad = 2 * Math.atan((height / 2) / focalLengthMm);
   const verticalFovDeg = (vFovRad * 180) / Math.PI;
 
-  // Diagonal FOV
-  const dFovRad = 2 * Math.atan((diagonal / 2) / focalLengthMm);
+  // Effective Diagonal FOV accounts for anamorphic squeeze while keeping physical diagonal for sensor/coverage
+  const effectiveDiagonal = Math.hypot(width * squeezeFactor, height);
+  const dFovRad = 2 * Math.atan((effectiveDiagonal / 2) / focalLengthMm);
   const diagonalFovDeg = (dFovRad * 180) / Math.PI;
 
   // Crop Factor vs Standard Full-Frame 35mm

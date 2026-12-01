@@ -58,10 +58,11 @@ export function calculatePowerAndMedia(input: PowerMediaInput): PowerMediaMetric
     Math.max(0.5, input.shootingHoursPerDay) * (Math.max(1, input.rollingRatioPercent) / 100);
   const dailyRollingSeconds = dailyRollingHours * 3600;
 
-  // Total Daily Data in Decimal MB -> Decimal GB (1000 MB = 1 GB) and Binary GiB (1024 MiB = 1 GiB)
+  // Total Daily Data in Decimal MB -> Decimal GB (1000 MB) and Binary GiB (bytes / 1024^3)
   const totalDailyDataMB = effectiveBitrateMBps * dailyRollingSeconds;
+  const totalDailyDataBytes = totalDailyDataMB * 1000 * 1000;
   const totalDailyDataGB = totalDailyDataMB / 1000;
-  const totalDailyDataGiB = totalDailyDataMB / 1024;
+  const totalDailyDataGiB = totalDailyDataBytes / (1024 * 1024 * 1024);
   const totalDailyDataTB = totalDailyDataGB / 1000;
   const totalDailyDataTiB = totalDailyDataGiB / 1024;
 
