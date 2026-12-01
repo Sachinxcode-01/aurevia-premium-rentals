@@ -24,3 +24,18 @@ export type AdminStaffRole = (typeof ADMIN_STAFF_ROLES)[number];
 export function isAdminStaffRole(role: unknown): role is AdminStaffRole {
   return typeof role === "string" && (ADMIN_STAFF_ROLES as readonly string[]).includes(role);
 }
+
+export const REFERRAL_WRITE_ROLES: readonly AdminStaffRole[] = [
+  "staff",
+  "admin",
+  "super_admin",
+  "business_owner",
+  "operations_manager",
+  "booking_manager",
+  "finance_manager",
+  "customer_support",
+] as const;
+
+export function canManageReferrals(role: unknown): boolean {
+  return typeof role === "string" && (REFERRAL_WRITE_ROLES as readonly string[]).includes(role);
+}

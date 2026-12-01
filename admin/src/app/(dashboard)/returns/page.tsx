@@ -72,7 +72,7 @@ export default function AdminReturnsPage() {
         res?.data?.bookings ||
         (Array.isArray(res?.data) ? res.data : Array.isArray(res) ? res : []);
 
-      if (bookingsList.length > 0) {
+      if (res?.success || Array.isArray(res?.bookings) || Array.isArray(res?.data)) {
         // Map live bookings to inspection cases
         const mappedCases: InspectionCase[] = bookingsList
           .filter(
@@ -142,7 +142,7 @@ export default function AdminReturnsPage() {
     )
   );
 
-  const selectedCase = cases.find((c) => c.id === selectedCaseId) || cases[0];
+  const selectedCase = cases.find((c) => c.id === selectedCaseId) || cases[0] || null;
 
   // Filter cases
   const filteredCases = cases.filter((c) => {
@@ -157,6 +157,7 @@ export default function AdminReturnsPage() {
 
   // Item verification toggle
   const toggleItemVerified = (itemId: string) => {
+    if (!selectedCase) return;
     setCases((prev) =>
       prev.map((c) => {
         if (c.id !== selectedCase.id) return c;
@@ -263,16 +264,31 @@ export default function AdminReturnsPage() {
 
   // Print manifest
   const printPackingManifest = () => {
+    if (!selectedCase) return;
     const win = window.open("", "_blank");
     if (!win) return;
 
+    const escapeHtml = (val: unknown) =>
+      String(val ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+
     const netRefund = selectedCase.securityDeposit - selectedCase.damageCharge;
+    const safeId = escapeHtml(selectedCase.id);
+    const safeBookingId = escapeHtml(selectedCase.bookingId);
+    const safeCustomer = escapeHtml(selectedCase.customerName);
+    const safePhone = escapeHtml(selectedCase.phone);
+    const safeEquip = escapeHtml(selectedCase.equipmentName);
+    const safeCond = escapeHtml(selectedCase.physicalCondition);
 
     win.document.write(`
       <!DOCTYPE html>
       <html>
         <head>
-          <title>AUREVIA Pelican Flight-Case Manifest - ${selectedCase.id}</title>
+          <title>AUREVIA Pelican Flight-Case Manifest - ${safeId}</title>
           <style>
             body { font-family: 'Courier New', monospace; background: #fff; color: #111; padding: 40px; margin: 0; }
             .header { border-bottom: 2px solid #111; padding-bottom: 20px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: flex-start; }
@@ -295,23 +311,23 @@ export default function AdminReturnsPage() {
               <div class="subtitle">Pelican Flight-Case Inspection & Dispatch Certificate</div>
             </div>
             <div style="text-align: right;">
-              <div style="font-size: 14px; font-weight: bold;">${selectedCase.id}</div>
-              <div style="font-size: 10px; color: #666;">Booking: ${selectedCase.bookingId}</div>
-              <div style="font-size: 10px; color: #666;">Date: ${new Date().toLocaleDateString("en-IN")}</div>
+              <div style="font-size: 14px; font-weight: bold;">${safeId}</div>
+              <div style="font-size: 10px; color: #666;">Booking: ${safeBookingId}</div>
+              <div style="font-size: 10px; color: #666;">Date: ${escapeHtml(new Date().toLocaleDateString("en-IN"))}</div>
             </div>
           </div>
 
           <div class="grid">
             <div class="box">
               <div class="box-title">Client Details</div>
-              <div><strong>Customer:</strong> ${selectedCase.customerName}</div>
-              <div><strong>Phone:</strong> ${selectedCase.phone}</div>
-              <div><strong>Vault System:</strong> ${selectedCase.equipmentName}</div>
+              <div><strong>Customer:</strong> ${safeCustomer}</div>
+              <div><strong>Phone:</strong> ${safePhone}</div>
+              <div><strong>Vault System:</strong> ${safeEquip}</div>
             </div>
             <div class="box">
               <div class="box-title">Inspection Status</div>
               <div><strong>Sensor Cleanliness:</strong> ${selectedCase.sensorSanitized ? "PASSED (100% Swabbed)" : "PENDING"}</div>
-              <div><strong>Physical Condition:</strong> ${selectedCase.physicalCondition}</div>
+              <div><strong>Physical Condition:</strong> ${safeCond}</div>
               <div><strong>Net Deposit Released:</strong> ₹${netRefund.toLocaleString()}</div>
             </div>
           </div>
@@ -332,8 +348,8 @@ export default function AdminReturnsPage() {
                   (item, idx) => `
                 <tr>
                   <td>${idx + 1}</td>
-                  <td>${item.name}</td>
-                  <td>${item.serialNumber}</td>
+                  <td>${escapeHtml(item.name)}</td>
+                  <td>${escapeHtml(item.serialNumber)}</td>
                   <td>${item.isVerified ? "VERIFIED MATCH" : "MISSING / UNVERIFIED"}</td>
                 </tr>
               `
@@ -385,7 +401,8 @@ export default function AdminReturnsPage() {
           </button>
           <button
             onClick={printPackingManifest}
-            className="px-4 py-2 bg-[#d8b36a] hover:bg-[#b98a43] text-[#070707] text-xs font-semibold uppercase tracking-wider rounded-xl transition flex items-center gap-2 cursor-pointer shadow-lg shadow-[#d8b36a]/10"
+            disabled={!selectedCase}
+            className="px-4 py-2 bg-[#d8b36a] hover:bg-[#b98a43] text-[#070707] text-xs font-semibold uppercase tracking-wider rounded-xl transition flex items-center gap-2 cursor-pointer shadow-lg shadow-[#d8b36a]/10 disabled:opacity-40 disabled:cursor-not-allowed"
           >
             <Printer size={15} />
             Print Manifest PDF
@@ -441,7 +458,7 @@ export default function AdminReturnsPage() {
 
           <div className="space-y-3 max-h-155 overflow-y-auto pr-1">
             {filteredCases.map((c) => {
-              const isSelected = c.id === selectedCase.id;
+              const isSelected = Boolean(selectedCase && c.id === selectedCase.id);
               return (
                 <div
                   key={c.id}
@@ -489,7 +506,18 @@ export default function AdminReturnsPage() {
 
         {/* Right Column: Interactive Terminal Inspection Station */}
         <div className="lg:col-span-8 space-y-6">
-          {/* Active Case Summary Card */}
+          {!selectedCase ? (
+            <div className="admin-card p-10 rounded-2xl border border-white/10 bg-[#0c0c0c] text-center space-y-2">
+              <Package size={28} className="text-[#d8b36a]/60 mx-auto" />
+              <p className="text-sm font-medium text-[#f5f1e8]">
+                {loading ? "Loading Pelican flight-case inspection queue..." : "No active or returned flight-cases available."}
+              </p>
+              <p className="text-xs text-[#9a9995]">
+                Once a booking enters rented, confirmed, or returned status, its Pelican inspection case will appear here.
+              </p>
+            </div>
+          ) : (
+          /* Active Case Summary Card */
           <div className="admin-card p-6 rounded-2xl border border-white/10 bg-[#0c0c0c] space-y-6">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-white/5 pb-4">
               <div>
@@ -746,6 +774,7 @@ export default function AdminReturnsPage() {
               </div>
             </div>
           </div>
+          )}
         </div>
       </div>
     </div>

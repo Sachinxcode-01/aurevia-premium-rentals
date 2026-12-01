@@ -1,8 +1,17 @@
 import { NextRequest } from "next/server";
+import { z } from "zod";
 import { successResponse, errorResponse } from "@/lib/api/response";
 import { verifyApiPermission, recordAuditLog } from "@/lib/auth/rbac";
 import { createServiceSupabaseClient } from "@/lib/supabase/server";
 import { realtimeHub } from "@/lib/realtime/realtimeHub";
+
+const KycReviewPatchSchema = z.object({
+  id: z.string().trim().min(1),
+  status: z.string().trim().transform((val) => val.toLowerCase()).pipe(
+    z.enum(["approved", "rejected", "reupload_required"])
+  ),
+  rejectionReason: z.string().trim().optional().nullable(),
+});
 
 async function getKycRegistry(supabase: any): Promise<any[]> {
   try {
@@ -50,17 +59,18 @@ export async function GET(req: NextRequest) {
 
 export async function PATCH(req: NextRequest) {
   try {
-    const body = await req.json();
-    const { id, status, rejectionReason } = body;
+    const body = await req.json().catch(() => ({}));
+    const parsed = KycReviewPatchSchema.safeParse(body);
 
-    if (!id || !status) {
-      return errorResponse("INVALID_KYC_ACTION", "document id and target status are required", 400);
+    if (!parsed.success) {
+      return errorResponse(
+        "INVALID_KYC_STATUS",
+        "Valid string id and status ('approved', 'rejected', or 'reupload_required') are required",
+        400
+      );
     }
 
-    const normStatus = String(status).toLowerCase();
-    if (!["approved", "rejected", "reupload_required"].includes(normStatus)) {
-      return errorResponse("INVALID_KYC_STATUS", `Status '${status}' is invalid for KYC review`, 400);
-    }
+    const { id, status: normStatus, rejectionReason } = parsed.data;
 
     const { user, response } = await verifyApiPermission(
       req,
@@ -105,12 +115,12 @@ export async function PATCH(req: NextRequest) {
         message:
           normStatus === "approved"
             ? "Your identity verification has been approved. You are now verified for premium gear rentals."
-            : `Your KYC document verification status is: ${status.toUpperCase()}. ${rejectionReason ? `Reason: ${rejectionReason}` : ""}`,
+            : `Your KYC document verification status is: ${normStatus.toUpperCase()}. ${rejectionReason ? `Reason: ${rejectionReason}` : ""}`,
       }).catch(() => {});
     }
 
     realtimeHub.broadcast("KYC_STATUS_UPDATED", { id, status: normStatus }, "admin");
-    return successResponse(docs[idx], `KYC submission successfully updated to '${status}'`);
+    return successResponse(docs[idx], `KYC submission successfully updated to '${normStatus}'`);
   } catch (err: any) {
     return errorResponse("ADMIN_KYC_UPDATE_FAILED", err.message || "Failed to process KYC review", 500);
   }

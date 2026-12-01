@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { successResponse, errorResponse } from "@/lib/api/response";
 import { verifyApiPermission } from "@/lib/auth/rbac";
 import { createServiceSupabaseClient } from "@/lib/supabase/server";
+import { toISTDateKey } from "@/lib/utils/currency";
 
 export async function GET(req: NextRequest) {
   try {
@@ -49,7 +50,7 @@ export async function GET(req: NextRequest) {
     for (let i = daysCount - 1; i >= 0; i--) {
       const d = new Date(now);
       d.setDate(d.getDate() - i);
-      const dateKey = d.toISOString().split("T")[0];
+      const dateKey = toISTDateKey(d);
       const dateLabel = d.toLocaleDateString("en-IN", { month: "short", day: "numeric", timeZone: "Asia/Kolkata" });
       dateMap[dateKey] = { date: dateLabel, revenue: 0, bookings: 0 };
     }
@@ -59,7 +60,7 @@ export async function GET(req: NextRequest) {
 
     if (bookings) {
       for (const b of bookings as any[]) {
-        const dateKey = b.created_at ? b.created_at.split("T")[0] : "";
+        const dateKey = b.created_at ? toISTDateKey(b.created_at) : "";
         const payable = Number(b.total_payable) || 0;
 
         if (b.status !== "cancelled" && b.status !== "rejected") {

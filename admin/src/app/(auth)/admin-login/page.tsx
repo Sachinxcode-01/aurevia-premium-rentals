@@ -49,6 +49,17 @@ function AdminLoginForm() {
       if (!email.includes("@")) {
         throw new Error("Please enter a valid administrative email address.");
       }
+
+      if (showReset) {
+        const res = await adminRequestPasswordResetAction(email);
+        if (res.success) {
+          setResetSent("If an authorized administrative account matches that email, a reset link has been sent.");
+        } else {
+          setError(res.error || "Unable to send password reset email.");
+        }
+        return;
+      }
+
       if (password.length < 6) {
         throw new Error("Password must be at least 6 characters.");
       }
@@ -285,19 +296,8 @@ function AdminLoginForm() {
                   </div>
                 ) : (
                   <button
-                    type="button"
-                    disabled={loading}
-                    onClick={async () => {
-                      setLoading(true);
-                      setError(null);
-                      const res = await adminRequestPasswordResetAction(email);
-                      setLoading(false);
-                      if (res.success) {
-                        setResetSent("If an authorized administrative account matches that email, a reset link has been sent.");
-                      } else {
-                        setError(res.error || "Unable to send password reset email.");
-                      }
-                    }}
+                    type="submit"
+                    disabled={loading || googleLoading}
                     className="w-full bg-[#d8b36a] hover:bg-[#b98a43] text-[#070707] font-semibold text-xs py-3 px-4 rounded-xl flex items-center justify-center gap-2 transition duration-200 disabled:opacity-50 cursor-pointer"
                   >
                     {loading ? <Loader2 size={16} className="animate-spin" /> : null}

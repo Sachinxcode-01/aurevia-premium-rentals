@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { successResponse, errorResponse } from "@/lib/api/response";
-import { verifyApiPermission } from "@/lib/auth/rbac";
+import { verifyApiPermission, hasPermission } from "@/lib/auth/rbac";
 import { createServiceSupabaseClient } from "@/lib/supabase/server";
 
 export interface SystemNotification {
@@ -86,63 +86,71 @@ export async function GET(req: NextRequest) {
       console.warn("[Notifications GET] Error querying notifications table:", err);
     }
 
-    // 2. Fetch Pending Refunds
-    try {
-      const { data: refunds } = await supabase
-        .from("refunds")
-        .select("id, amount, reason, created_at, booking_id")
-        .eq("status", "requested")
-        .order("created_at", { ascending: false })
-        .limit(10);
+    // 2. Fetch Pending Refunds (only when caller is authorized for refund/payment data)
+    if (
+      hasPermission(user.role, "payment.read") ||
+      hasPermission(user.role, "refund.approve") ||
+      hasPermission(user.role, "refund.request")
+    ) {
+      try {
+        const { data: refunds } = await supabase
+          .from("refunds")
+          .select("id, amount, reason, created_at, booking_id")
+          .eq("status", "requested")
+          .order("created_at", { ascending: false })
+          .limit(10);
 
-      if (refunds) {
-        refunds.forEach((r: any) => {
-          const id = `notif-rfd-${r.id}`;
-          if (!seenIds.has(id)) {
-            seenIds.add(id);
-            notifications.push({
-              id,
-              type: "refund",
-              title: "Refund Approval Required",
-              desc: `Claim of ₹${Number(r.amount).toLocaleString("en-IN")} requested for reservation #${r.booking_id}. Reason: ${r.reason || "Customer cancellation"}`,
-              time: r.created_at,
-              actionUrl: "/refunds",
-              severity: "urgent",
-              read: false,
-            });
-          }
-        });
-      }
-    } catch {}
+        if (refunds) {
+          refunds.forEach((r: any) => {
+            const id = `notif-rfd-${r.id}`;
+            if (!seenIds.has(id)) {
+              seenIds.add(id);
+              notifications.push({
+                id,
+                type: "refund",
+                title: "Refund Approval Required",
+                desc: `Claim of ₹${Number(r.amount).toLocaleString("en-IN")} requested for reservation #${r.booking_id}. Reason: ${r.reason || "Customer cancellation"}`,
+                time: r.created_at,
+                actionUrl: "/refunds",
+                severity: "urgent",
+                read: false,
+              });
+            }
+          });
+        }
+      } catch {}
+    }
 
-    // 3. Fetch Open Support Tickets
-    try {
-      const { data: tickets } = await supabase
-        .from("support_tickets")
-        .select("id, subject, priority, created_at")
-        .eq("status", "open")
-        .order("created_at", { ascending: false })
-        .limit(10);
+    // 3. Fetch Open Support Tickets (only when caller is authorized with support.read)
+    if (hasPermission(user.role, "support.read")) {
+      try {
+        const { data: tickets } = await supabase
+          .from("support_tickets")
+          .select("id, subject, priority, created_at")
+          .eq("status", "open")
+          .order("created_at", { ascending: false })
+          .limit(10);
 
-      if (tickets) {
-        tickets.forEach((t: any) => {
-          const id = `notif-tkt-${t.id}`;
-          if (!seenIds.has(id)) {
-            seenIds.add(id);
-            notifications.push({
-              id,
-              type: "ticket",
-              title: `New Support Ticket (${(t.priority || "normal").toUpperCase()})`,
-              desc: `Ticket #${t.id.slice(0, 8)}: "${t.subject}" awaits concierge response.`,
-              time: t.created_at,
-              actionUrl: "/tickets",
-              severity: t.priority === "high" || t.priority === "urgent" ? "urgent" : "info",
-              read: false,
-            });
-          }
-        });
-      }
-    } catch {}
+        if (tickets) {
+          tickets.forEach((t: any) => {
+            const id = `notif-tkt-${t.id}`;
+            if (!seenIds.has(id)) {
+              seenIds.add(id);
+              notifications.push({
+                id,
+                type: "ticket",
+                title: `New Support Ticket (${(t.priority || "normal").toUpperCase()})`,
+                desc: `Ticket #${t.id.slice(0, 8)}: "${t.subject}" awaits concierge response.`,
+                time: t.created_at,
+                actionUrl: "/tickets",
+                severity: t.priority === "high" || t.priority === "urgent" ? "urgent" : "info",
+                read: false,
+              });
+            }
+          });
+        }
+      } catch {}
+    }
 
     // 4. Sort strictly descending by timestamp
     notifications.sort((a, b) => new Date(b.time).getTime() - new Date(a.time).getTime());

@@ -46,29 +46,36 @@ const DEFAULT_STAFF: StaffUser[] = [
 
 const inMemoryStaff: StaffUser[] = [...DEFAULT_STAFF];
 
-async function resolveStaffTarget(id: string): Promise<{ id: string; name: string; email: string; role: UserRole; status: "ACTIVE" | "INACTIVE" } | null> {
+async function resolveStaffTarget(id: string): Promise<{
+  target: { id: string; name: string; email: string; role: UserRole; status: "ACTIVE" | "INACTIVE" } | null;
+  error: string | null;
+}> {
   if (isSupabaseConfigured()) {
-    try {
-      const supabase = await createServiceSupabaseClient();
-      const { data } = await supabase
-        .from("profiles")
-        .select("id, full_name, email, role")
-        .eq("id", id)
-        .maybeSingle();
-      if (data) {
-        return {
+    const supabase = await createServiceSupabaseClient();
+    const { data, error } = await supabase
+      .from("profiles")
+      .select("id, full_name, email, role")
+      .eq("id", id)
+      .maybeSingle();
+
+    if (error) {
+      return { target: null, error: error.message };
+    }
+    if (data) {
+      return {
+        target: {
           id: data.id,
           name: data.full_name || "Team Member",
           email: data.email || "",
           role: (data.role as UserRole) || "staff",
           status: data.role === "customer" ? "INACTIVE" : "ACTIVE",
-        };
-      }
-    } catch (err) {
-      console.warn("[Staff Lookup] Supabase error:", err);
+        },
+        error: null,
+      };
     }
+    return { target: null, error: null };
   }
-  return inMemoryStaff.find((s) => s.id === id) || null;
+  return { target: inMemoryStaff.find((s) => s.id === id) || null, error: null };
 }
 
 async function sendStaffInviteNotification(email: string, name: string, role: string, adminUrl: string) {
@@ -161,7 +168,10 @@ export async function POST(req: NextRequest) {
         return errorResponse("MISSING_ID", "Staff id is required to resend invitation", 400);
       }
 
-      const target = await resolveStaffTarget(id);
+      const { target, error: lookupError } = await resolveStaffTarget(id);
+      if (lookupError) {
+        return errorResponse("STAFF_LOOKUP_FAILED", lookupError, 500);
+      }
       if (!target || !target.email) {
         return errorResponse("NOT_FOUND", "Staff member not found", 404);
       }
@@ -293,7 +303,14 @@ export async function PATCH(req: NextRequest) {
     }
 
     const sIdx = inMemoryStaff.findIndex((s) => s.id === id);
-    const targetStaff = (await resolveStaffTarget(id)) || (sIdx !== -1 ? inMemoryStaff[sIdx] : null);
+    const { target: resolvedTarget, error: lookupError } = await resolveStaffTarget(id);
+    if (lookupError) {
+      return errorResponse("STAFF_LOOKUP_FAILED", lookupError, 500);
+    }
+    const targetStaff = resolvedTarget || (!isSupabaseConfigured() && sIdx !== -1 ? inMemoryStaff[sIdx] : null);
+    if (!targetStaff) {
+      return errorResponse("NOT_FOUND", "Target staff member was not found", 404);
+    }
 
     // RBAC Permissions Barrier:
     // 1. Only privileged owners can modify super_admin/business_owner accounts
@@ -387,7 +404,14 @@ export async function DELETE(req: NextRequest) {
     }
 
     const sIdx = inMemoryStaff.findIndex((s) => s.id === id);
-    const target = (await resolveStaffTarget(id)) || (sIdx !== -1 ? inMemoryStaff[sIdx] : null);
+    const { target: resolvedTarget, error: lookupError } = await resolveStaffTarget(id);
+    if (lookupError) {
+      return errorResponse("STAFF_LOOKUP_FAILED", lookupError, 500);
+    }
+    const target = resolvedTarget || (!isSupabaseConfigured() && sIdx !== -1 ? inMemoryStaff[sIdx] : null);
+    if (!target) {
+      return errorResponse("NOT_FOUND", "Target staff member was not found", 404);
+    }
 
     if (target && target.email.toLowerCase() === user.email.toLowerCase()) {
       return errorResponse("SELF_DELETION_FORBIDDEN", "You cannot delete your own administrative account", 400);

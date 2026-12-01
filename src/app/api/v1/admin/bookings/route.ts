@@ -157,7 +157,7 @@ export async function PATCH(req: NextRequest) {
 
 export async function DELETE(req: NextRequest) {
   try {
-    const { user, response } = await verifyApiPermission(req, "booking.cancel");
+    const { user, response } = await verifyApiPermission(req, "booking.delete");
     if (response || !user) return response!;
 
     const { searchParams } = new URL(req.url);

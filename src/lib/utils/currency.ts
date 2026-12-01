@@ -15,13 +15,22 @@ export function formatINR(amount: number, options?: { decimals?: number }): stri
 }
 
 /**
- * Returns today's YYYY-MM-DD date string in the Asia/Kolkata business timezone.
+ * Converts a Date or ISO timestamp into YYYY-MM-DD in Asia/Kolkata.
  */
-export function getTodayIST(): string {
+export function toISTDateKey(dateInput: Date | string): string {
+  const d = typeof dateInput === "string" ? new Date(dateInput) : dateInput;
+  if (Number.isNaN(d.getTime())) return "";
   return new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Kolkata",
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
-  }).format(new Date());
+  }).format(d);
+}
+
+/**
+ * Returns today's YYYY-MM-DD date string in the Asia/Kolkata business timezone.
+ */
+export function getTodayIST(): string {
+  return toISTDateKey(new Date());
 }

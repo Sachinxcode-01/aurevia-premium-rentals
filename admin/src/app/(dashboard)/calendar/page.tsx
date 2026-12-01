@@ -74,37 +74,80 @@ export default function AdminFleetCalendarPage() {
       const invList = invRes.success && Array.isArray(invRes.data) ? invRes.data : [];
       const bookList = bookRes.success && Array.isArray(bookRes.data) ? bookRes.data : [];
 
-      const units: UnitSchedule[] = invList.map((u: any, idx: number) => {
-        const unitEvents: UnitSchedule["events"] = [];
-        const unitId = u.id;
-        const unitProductId = u.product_id || u.productId;
+      // Pre-allocate bookings to specific physical inventory units cleanly (explicit ID first, capped by quantity)
+      const eventsByUnit = new Map<string, UnitSchedule["events"]>();
+      invList.forEach((u: any) => eventsByUnit.set(u.id, []));
 
-        // Match real database bookings assigned to this unit or product
-        bookList.forEach((b: any) => {
-          if (b.status === "cancelled" || b.status === "rejected" || b.status === "completed") return;
-          const items = Array.isArray(b.booking_items) ? b.booking_items : Array.isArray(b.items) ? b.items : [];
-          const matchesUnit = items.some(
-            (bi: any) =>
-              (bi.inventory_unit_id && bi.inventory_unit_id === unitId) ||
-              (bi.inventoryUnitId && bi.inventoryUnitId === unitId) ||
-              (!bi.inventory_unit_id && !bi.inventoryUnitId && unitProductId && (bi.product_id === unitProductId || bi.productId === unitProductId))
-          );
-          if (!matchesUnit) return;
+      bookList.forEach((b: any, bIdx: number) => {
+        if (
+          b.status === "cancelled" ||
+          b.status === "rejected" ||
+          b.status === "completed" ||
+          b.status === "returned"
+        ) {
+          return;
+        }
 
-          unitEvents.push({
-            id: `${b.id || idx}-${unitId}`,
+        const startDate = b.start_date || b.startDate;
+        const endDate = b.end_date || b.endDate;
+        const items = Array.isArray(b.booking_items)
+          ? b.booking_items
+          : Array.isArray(b.items)
+          ? b.items
+          : [];
+
+        const assignedUnitsForBooking = new Set<string>();
+        const pushEventToUnit = (unitId: string) => {
+          if (assignedUnitsForBooking.has(unitId)) return;
+          assignedUnitsForBooking.add(unitId);
+          const list = eventsByUnit.get(unitId);
+          if (!list) return;
+          list.push({
+            id: `${b.id || bIdx}-${unitId}`,
             type: b.status === "rented" || b.status === "picked_up" ? "RENTED" : "RESERVED",
             title: b.contact_name || b.contactName || "Reserved Renter",
             subtitle: b.reference_code || b.referenceCode || b.id,
-            startDate: b.start_date || b.startDate,
-            endDate: b.end_date || b.endDate,
+            startDate,
+            endDate,
             customerName: b.contact_name || b.contactName,
             customerPhone: b.contact_phone || b.contactPhone,
             bookingRef: b.reference_code || b.referenceCode,
           });
-        });
+        };
 
-        if (u.status === "maintenance" || u.status === "under_maintenance" || u.status === "MAINTENANCE") {
+        items.forEach((bi: any) => {
+          const explicitUnitId = bi.inventory_unit_id || bi.inventoryUnitId;
+          if (explicitUnitId) {
+            pushEventToUnit(explicitUnitId);
+            return;
+          }
+          const itemProdId = bi.product_id || bi.productId;
+          if (!itemProdId) return;
+          const qty = Math.max(1, Number(bi.quantity) || 1);
+          const matchingUnits = invList.filter(
+            (u: any) => (u.product_id || u.productId) === itemProdId
+          );
+          // Prefer units without an overlapping booking on the same dates
+          const nonOverlapping = matchingUnits.filter((u: any) => {
+            const evs = eventsByUnit.get(u.id) || [];
+            return !evs.some((ev) => startDate && endDate && ev.startDate <= endDate && startDate <= ev.endDate);
+          });
+          const targets = (nonOverlapping.length >= qty ? nonOverlapping : matchingUnits).slice(0, qty);
+          targets.forEach((u: any) => pushEventToUnit(u.id));
+        });
+      });
+
+      const units: UnitSchedule[] = invList.map((u: any) => {
+        const unitId = u.id;
+        const unitEvents: UnitSchedule["events"] = [...(eventsByUnit.get(unitId) || [])];
+        const rawStatus = String(u.status || "AVAILABLE").toUpperCase();
+        const normalizedStatus = (
+          rawStatus === "UNDER_MAINTENANCE" || rawStatus === "MAINTENANCE"
+            ? "MAINTENANCE"
+            : rawStatus
+        ) as UnitSchedule["status"];
+
+        if (normalizedStatus === "MAINTENANCE") {
           const todayStr = new Intl.DateTimeFormat("en-CA", {
             timeZone: "Asia/Kolkata",
             year: "numeric",
@@ -128,7 +171,7 @@ export default function AdminFleetCalendarPage() {
           serialNumber: u.serial_number || u.serialNumber || "UNASSIGNED",
           category: u.category || "camera",
           dailyPrice: Number(u.product?.daily_price || u.dailyPrice || 0),
-          status: String(u.status || "AVAILABLE").toUpperCase() as UnitSchedule["status"],
+          status: normalizedStatus,
           image: u.image || u.product?.image_url || "https://images.unsplash.com/photo-1516035069371-29a1b244cc32?q=80&w=400",
           events: unitEvents,
         };

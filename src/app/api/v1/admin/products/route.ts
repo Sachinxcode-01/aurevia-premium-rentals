@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { successResponse, errorResponse } from "@/lib/api/response";
-import { verifyApiPermission, recordAuditLog } from "@/lib/auth/rbac";
+import { verifyApiPermission, hasPermission, recordAuditLog } from "@/lib/auth/rbac";
 import { createServiceSupabaseClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 
@@ -155,6 +155,10 @@ export async function PATCH(req: NextRequest) {
 
     if (!id) {
       return errorResponse("INVALID_PRODUCT_ID", "Product ID is required for update", 400);
+    }
+
+    if (isArchived !== undefined && !hasPermission(user.role, "equipment.archive")) {
+      return errorResponse("FORBIDDEN", "Insufficient permissions to archive or restore equipment.", 403);
     }
 
     const supabase = await createServiceSupabaseClient();

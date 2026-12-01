@@ -16,6 +16,7 @@ export default function AdminReferralsPage() {
   const [filterStatus, setFilterStatus] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState("");
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // Settings state
   const [referrerReward, setReferrerReward] = useState("500");
@@ -41,15 +42,21 @@ export default function AdminReferralsPage() {
   }, []);
 
   const fetchReferrals = useCallback(async () => {
+    setErrorMsg(null);
     try {
       const res = await getAdminReferralsAction();
-      if (res && res.success && Array.isArray(res.referrals)) {
-        setReferrals(res.referrals);
+      if (res && res.success) {
+        setReferrals(Array.isArray(res.referrals) ? res.referrals : []);
       } else {
         setReferrals([]);
+        const msg = res?.error || "Unable to fetch referrals from database.";
+        setErrorMsg(msg);
+        showToast(msg);
       }
-    } catch {
-      showToast("Failed to load referrals manifest");
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Failed to load referrals manifest";
+      setErrorMsg(msg);
+      showToast(msg);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -62,16 +69,21 @@ export default function AdminReferralsPage() {
 
   const handleUpdateStatus = async (id: string, status: "completed" | "rewarded" | "rejected") => {
     setActionLoadingId(id);
+    setErrorMsg(null);
     try {
       const res = await updateReferralStatusAction(id, status);
       if (res.success) {
         showToast(`Referral status updated to ${status.toUpperCase()}`);
         await fetchReferrals();
       } else {
-        showToast(res.error || "Failed to update status");
+        const msg = res.error || "Failed to update referral status";
+        setErrorMsg(msg);
+        showToast(msg);
       }
-    } catch {
-      showToast("Action failed");
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Referral update failed";
+      setErrorMsg(msg);
+      showToast(msg);
     } finally {
       setActionLoadingId(null);
     }
@@ -80,14 +92,23 @@ export default function AdminReferralsPage() {
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
     setSavingSettings(true);
+    setErrorMsg(null);
     try {
-      await adminApiClient.settings.update({
+      const res = await adminApiClient.settings.update({
         referral_reward: Number(referrerReward) || 500,
         friend_discount: Number(friendDiscount) || 200,
       });
-      showToast("Referral program settings saved to database!");
-    } catch {
-      showToast("Failed to save settings");
+      if (res.success) {
+        showToast("Referral program settings saved to database!");
+      } else {
+        const msg = res.error?.message || res.message || "Failed to save referral settings";
+        setErrorMsg(msg);
+        showToast(msg);
+      }
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Failed to save settings";
+      setErrorMsg(msg);
+      showToast(msg);
     } finally {
       setSavingSettings(false);
     }
@@ -167,6 +188,23 @@ export default function AdminReferralsPage() {
           </button>
         </div>
       </div>
+
+      {/* Error / Retry Banner */}
+      {errorMsg && (
+        <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/30 text-xs text-red-400 flex items-center justify-between gap-3">
+          <span>{errorMsg}</span>
+          <button
+            type="button"
+            onClick={() => {
+              setRefreshing(true);
+              fetchReferrals();
+            }}
+            className="px-3 py-1.5 rounded-lg bg-red-500/20 hover:bg-red-500/30 text-red-200 font-mono text-[11px] transition cursor-pointer"
+          >
+            Retry
+          </button>
+        </div>
+      )}
 
       {/* Analytics KPI Widgets */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">

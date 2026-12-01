@@ -28,6 +28,7 @@ export type Permission =
   | "booking.update"
   | "booking.cancel"
   | "booking.approve"
+  | "booking.delete"
   | "customer.read"
   | "customer.manage"
   | "support.read"
@@ -58,7 +59,7 @@ export type Permission =
 const ALL_PERMISSIONS: Permission[] = [
   "dashboard.read", "equipment.read", "equipment.create", "equipment.update", "equipment.archive",
   "inventory.read", "inventory.manage", "booking.read", "booking.create", "booking.update",
-  "booking.cancel", "booking.approve", "customer.read", "customer.manage", "support.read", "support.manage", "verification.read",
+  "booking.cancel", "booking.approve", "booking.delete", "customer.read", "customer.manage", "support.read", "support.manage", "verification.read",
   "verification.review", "verification.approve", "verification.reject", "payment.read",
   "payment.reconcile", "refund.request", "refund.approve", "refund.process", "invoice.read",
   "invoice.generate", "maintenance.read", "maintenance.manage", "delivery.read", "delivery.manage",

@@ -3,7 +3,7 @@
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { createClient } from "@/utils/supabase/server";
-import { isAdminStaffRole } from "@/lib/auth/roles";
+import { isAdminStaffRole, canManageReferrals } from "@/lib/auth/roles";
 
 export interface ReferralRecord {
   id: string;
@@ -35,7 +35,7 @@ function getServiceSupabase() {
   return createSupabaseClient(url, key);
 }
 
-async function authorizeAdminStaff(): Promise<{ authorized: boolean; error?: string }> {
+async function authorizeAdminStaff(requireWrite = false): Promise<{ authorized: boolean; error?: string }> {
   const cookieStore = await cookies();
   const supabase = createClient(cookieStore);
   const { data: { user } } = await supabase.auth.getUser();
@@ -51,8 +51,14 @@ async function authorizeAdminStaff(): Promise<{ authorized: boolean; error?: str
     .single();
 
   const role = profile?.role || "customer";
-  if (!isAdminStaffRole(role)) {
-    return { authorized: false, error: "Forbidden: administrative privileges required." };
+  const allowed = requireWrite ? canManageReferrals(role) : isAdminStaffRole(role);
+  if (!allowed) {
+    return {
+      authorized: false,
+      error: requireWrite
+        ? "Forbidden: your role has read-only access and cannot modify referrals."
+        : "Forbidden: administrative privileges required.",
+    };
   }
 
   return { authorized: true };
@@ -90,7 +96,7 @@ export async function updateReferralStatusAction(
   notes?: string
 ): Promise<ReferralActionResult> {
   try {
-    const auth = await authorizeAdminStaff();
+    const auth = await authorizeAdminStaff(true);
     if (!auth.authorized) {
       return { success: false, error: auth.error };
     }

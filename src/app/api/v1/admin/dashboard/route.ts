@@ -2,6 +2,21 @@ import { NextRequest } from "next/server";
 import { successResponse, errorResponse } from "@/lib/api/response";
 import { verifyApiPermission } from "@/lib/auth/rbac";
 import { createServiceSupabaseClient } from "@/lib/supabase/server";
+import { getTodayIST, toISTDateKey } from "@/lib/utils/currency";
+
+async function fetchAllRows<T = any>(
+  buildQuery: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: any }>
+): Promise<T[]> {
+  const PAGE_SIZE = 1000;
+  const rows: T[] = [];
+  for (let offset = 0; ; offset += PAGE_SIZE) {
+    const { data, error } = await buildQuery(offset, offset + PAGE_SIZE - 1);
+    if (error || !data || data.length === 0) break;
+    rows.push(...data);
+    if (data.length < PAGE_SIZE) break;
+  }
+  return rows;
+}
 
 export async function GET(req: NextRequest) {
   try {
@@ -14,26 +29,41 @@ export async function GET(req: NextRequest) {
     const supabase = await createServiceSupabaseClient();
 
     const [
-      { data: bookings },
+      allBookings,
       { data: kycDocs },
       { data: inventoryUnits },
       { data: products },
-      { data: payments },
-      { data: refunds },
+      allPayments,
+      allRefunds,
       { data: reviews },
       { data: tickets },
       { data: notifications },
       { data: auditLogs },
     ] = await Promise.all([
-      supabase
-        .from("bookings")
-        .select("*, booking_items(*, product:products(name, slug, daily_price))")
-        .order("created_at", { ascending: false }),
+      fetchAllRows((from, to) =>
+        supabase
+          .from("bookings")
+          .select("*, booking_items(*, product:products(name, slug, daily_price))")
+          .order("created_at", { ascending: false })
+          .range(from, to)
+      ),
       supabase.from("kyc_documents").select("id, status"),
       supabase.from("inventory_units").select("id, product_id, status"),
       supabase.from("products").select("id, name, daily_price, image_url, is_archived").eq("is_archived", false),
-      supabase.from("payments").select("id, amount, status, created_at"),
-      supabase.from("refunds").select("id, amount, status"),
+      fetchAllRows((from, to) =>
+        supabase
+          .from("payments")
+          .select("id, booking_id, amount, status, created_at")
+          .order("created_at", { ascending: false })
+          .range(from, to)
+      ),
+      fetchAllRows((from, to) =>
+        supabase
+          .from("refunds")
+          .select("id, amount, status")
+          .order("created_at", { ascending: false })
+          .range(from, to)
+      ),
       supabase.from("reviews").select("id, is_approved"),
       supabase.from("support_tickets").select("id, status"),
       supabase.from("notifications").select("id, is_read"),
@@ -44,25 +74,19 @@ export async function GET(req: NextRequest) {
         .limit(10),
     ]);
 
-    const todayStr = new Intl.DateTimeFormat("en-CA", {
-      timeZone: "Asia/Kolkata",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    }).format(new Date());
+    const todayStr = getTodayIST();
 
-    const allBookings = bookings || [];
-    const allPayments = payments || [];
-    const allRefunds = refunds || [];
-
-    // Reconcile collected revenue from actual settled payment records when present, fallback to paid bookings
+    // Reconcile per-booking revenue: sum settled payment rows and add paid bookings lacking payment rows
     const settledPayments = allPayments.filter((p: any) => p.status === "success");
     const collectedRevenue = settledPayments.reduce((sum: number, p: any) => sum + (Number(p.amount) || 0), 0);
+    const bookingsWithSettledPayments = new Set<string>(
+      settledPayments.map((p: any) => p.booking_id).filter(Boolean)
+    );
     const totalRefunded = allRefunds
       .filter((r: any) => r.status === "processed" || r.status === "completed")
       .reduce((sum: number, r: any) => sum + (Number(r.amount) || 0), 0);
 
-    let bookingGrossRevenue = 0;
+    let unloggedPaidBookingRevenue = 0;
     let todaysRevenue = 0;
     let todayTxCount = 0;
     let activeRentals = 0;
@@ -72,11 +96,16 @@ export async function GET(req: NextRequest) {
 
     for (const b of allBookings) {
       const payable = Number(b.total_payable) || 0;
-      if (b.status !== "cancelled" && b.status !== "rejected" && b.payment_status === "paid") {
-        bookingGrossRevenue += payable;
+      if (
+        b.status !== "cancelled" &&
+        b.status !== "rejected" &&
+        b.payment_status === "paid" &&
+        !bookingsWithSettledPayments.has(b.id)
+      ) {
+        unloggedPaidBookingRevenue += payable;
       }
 
-      if (b.created_at && b.created_at.startsWith(todayStr)) {
+      if (b.created_at && toISTDateKey(b.created_at) === todayStr) {
         if (b.status !== "cancelled" && b.status !== "rejected") {
           todaysRevenue += payable;
         }
@@ -96,7 +125,7 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    const totalRevenue = settledPayments.length > 0 ? collectedRevenue : bookingGrossRevenue;
+    const totalRevenue = collectedRevenue + unloggedPaidBookingRevenue;
     const pendingKYC = (kycDocs || []).filter((d: any) => d.status === "pending").length;
     const pendingReviewsCount = (reviews || []).filter((r: any) => r.is_approved === false).length;
     const openTicketsCount = (tickets || []).filter((t: any) => t.status !== "resolved" && t.status !== "closed").length;
@@ -111,14 +140,14 @@ export async function GET(req: NextRequest) {
     for (let i = daysCount - 1; i >= 0; i--) {
       const d = new Date(now);
       d.setDate(d.getDate() - i);
-      const dateKey = d.toISOString().split("T")[0];
-      const label = d.toLocaleDateString("en-IN", { month: "short", day: "numeric" });
+      const dateKey = toISTDateKey(d);
+      const label = d.toLocaleDateString("en-IN", { month: "short", day: "numeric", timeZone: "Asia/Kolkata" });
       timeSeriesMap[dateKey] = { date: label, revenue: 0, bookings: 0 };
     }
 
     for (const b of allBookings) {
       if (!b.created_at || b.status === "cancelled" || b.status === "rejected") continue;
-      const dateKey = b.created_at.split("T")[0];
+      const dateKey = toISTDateKey(b.created_at);
       if (timeSeriesMap[dateKey]) {
         timeSeriesMap[dateKey].revenue += Number(b.total_payable) || 0;
         timeSeriesMap[dateKey].bookings += 1;

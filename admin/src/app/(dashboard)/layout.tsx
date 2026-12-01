@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -13,6 +13,7 @@ import { motion, AnimatePresence } from "motion/react";
 import { AdminLogo } from "@/components/ui/AdminLogo";
 import { createClient } from "@/utils/supabase/client";
 import { adminApiClient } from "@/lib/api-client";
+import { useAdminRealtime } from "@/lib/realtime";
 
 interface NavItem {
   name: string;
@@ -99,6 +100,17 @@ export default function AdminDashboardLayout({
   });
   const [liveCounts, setLiveCounts] = useState<Record<string, number>>({});
 
+  const refreshLiveCounts = useCallback(async () => {
+    try {
+      const dashRes = await adminApiClient.dashboard("30D");
+      if (dashRes?.success && dashRes.data?.counts) {
+        setLiveCounts(dashRes.data.counts);
+      }
+    } catch {
+      // Non-blocking sidebar badge refresh
+    }
+  }, []);
+
   useEffect(() => {
     let active = true;
     try {
@@ -120,9 +132,8 @@ export default function AdminDashboardLayout({
             role: String(profileRow.role || "staff").toUpperCase(),
           });
         }
-        const dashRes = await adminApiClient.dashboard("30D");
-        if (active && dashRes?.success && dashRes.data?.counts) {
-          setLiveCounts(dashRes.data.counts);
+        if (active) {
+          await refreshLiveCounts();
         }
       }).catch(() => {
         if (active) router.push("/admin-login");
@@ -133,7 +144,33 @@ export default function AdminDashboardLayout({
     return () => {
       active = false;
     };
-  }, [router]);
+  }, [router, refreshLiveCounts]);
+
+  useEffect(() => {
+    refreshLiveCounts();
+  }, [pathname, refreshLiveCounts]);
+
+  useAdminRealtime(
+    useCallback(
+      (event: any) => {
+        if (
+          event?.type === "BOOKING_UPDATED" ||
+          event?.type === "KYC_STATUS_UPDATED" ||
+          event?.type === "REVIEW_MODERATED" ||
+          event?.type === "TICKET_UPDATED" ||
+          event?.type === "SYNC_REFRESH" ||
+          event?.table === "bookings" ||
+          event?.table === "support_tickets" ||
+          event?.table === "reviews" ||
+          event?.table === "kyc_verifications" ||
+          event?.table === "refunds"
+        ) {
+          refreshLiveCounts();
+        }
+      },
+      [refreshLiveCounts]
+    )
+  );
 
   // Global keyboard shortcut: Cmd+K or Ctrl+K
   useEffect(() => {

@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { hasPermission, ROLE_PERMISSIONS } from "../src/lib/auth/permissions.ts";
-import { ADMIN_STAFF_ROLES, isAdminStaffRole } from "../admin/src/lib/auth/roles.ts";
+import { ADMIN_STAFF_ROLES, isAdminStaffRole, canManageReferrals } from "../admin/src/lib/auth/roles.ts";
 import { escapeCsvCell } from "../src/lib/security/sanitize.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
@@ -46,7 +46,34 @@ describe("Granular Admin RBAC Matrix & Least Privilege", () => {
 
     assert.equal(hasPermission("auditor", "audit.read"), true);
     assert.equal(hasPermission("auditor", "booking.cancel"), false);
+    assert.equal(hasPermission("auditor", "booking.delete"), false);
     assert.equal(hasPermission("auditor", "settings.update"), false);
+
+    // Booking cancellation vs permanent deletion separation
+    assert.equal(hasPermission("operations_manager", "booking.cancel"), true);
+    assert.equal(hasPermission("operations_manager", "booking.delete"), false);
+    assert.equal(hasPermission("booking_manager", "booking.cancel"), true);
+    assert.equal(hasPermission("booking_manager", "booking.delete"), false);
+    assert.equal(hasPermission("super_admin", "booking.delete"), true);
+
+    // Equipment update vs archive separation
+    assert.equal(hasPermission("operations_manager", "equipment.update"), true);
+    assert.equal(hasPermission("operations_manager", "equipment.archive"), false);
+    assert.equal(hasPermission("content_manager", "equipment.update"), true);
+    assert.equal(hasPermission("content_manager", "equipment.archive"), false);
+    assert.equal(hasPermission("inventory_manager", "equipment.archive"), true);
+
+    // Dashboard read without support read separation
+    assert.equal(hasPermission("auditor", "dashboard.read"), true);
+    assert.equal(hasPermission("auditor", "support.read"), false);
+    assert.equal(hasPermission("delivery_staff", "dashboard.read"), true);
+    assert.equal(hasPermission("delivery_staff", "support.read"), false);
+
+    // Referral write role restrictions (read-only auditor excluded)
+    assert.equal(canManageReferrals("auditor"), false);
+    assert.equal(canManageReferrals("delivery_staff"), false);
+    assert.equal(canManageReferrals("admin"), true);
+    assert.equal(canManageReferrals("operations_manager"), true);
   });
 
   test("Admin portal role allowlist aligns with RBAC matrix", () => {

@@ -223,7 +223,10 @@ export async function adminSignOutAllDevicesAction(): Promise<AdminAuthResult> {
       });
     }
 
-    await supabase.auth.signOut({ scope: "global" });
+    const { error } = await supabase.auth.signOut({ scope: "global" });
+    if (error) {
+      return { success: false, error: error.message };
+    }
     return { success: true };
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : "Global sign out error";

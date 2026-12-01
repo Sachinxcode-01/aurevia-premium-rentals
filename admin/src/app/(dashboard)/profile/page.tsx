@@ -12,8 +12,10 @@ import {
 export default function AdminProfilePage() {
   const router = useRouter();
   const [loading, setLoading] = useState(true);
-  const [actionMsg, setActionMsg] = useState<string | null>(null);
+  const [actionMsg, setActionMsg] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [actionBusy, setActionBusy] = useState(false);
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [profile, setProfile] = useState<{
     fullName: string;
     email: string;
@@ -116,10 +118,76 @@ export default function AdminProfilePage() {
             </div>
 
             {actionMsg && (
-              <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 font-mono text-[11px]">
-                {actionMsg}
+              <div
+                className={`p-3 rounded-xl border font-mono text-[11px] ${
+                  actionMsg.type === "success"
+                    ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-300"
+                    : "bg-red-500/10 border-red-500/30 text-red-400"
+                }`}
+              >
+                {actionMsg.text}
               </div>
             )}
+
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (newPassword.length < 8) {
+                  setActionMsg({ type: "error", text: "New password must be at least 8 characters." });
+                  return;
+                }
+                if (newPassword !== confirmPassword) {
+                  setActionMsg({ type: "error", text: "Passwords do not match." });
+                  return;
+                }
+                setActionBusy(true);
+                setActionMsg(null);
+                try {
+                  const supabase = createClient();
+                  const { error } = await supabase.auth.updateUser({ password: newPassword });
+                  if (error) {
+                    setActionMsg({ type: "error", text: error.message || "Unable to update password." });
+                  } else {
+                    setNewPassword("");
+                    setConfirmPassword("");
+                    setActionMsg({ type: "success", text: "Administrative password updated cleanly." });
+                  }
+                } catch (err: unknown) {
+                  const msg = err instanceof Error ? err.message : "Failed to update password.";
+                  setActionMsg({ type: "error", text: msg });
+                } finally {
+                  setActionBusy(false);
+                }
+              }}
+              className="pt-3 border-t border-white/10 space-y-3"
+            >
+              <p className="text-[11px] font-mono uppercase tracking-wider text-[#d8b36a]">
+                Update Administrative Password
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <input
+                  type="password"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder="New password (min 8 chars)"
+                  className="bg-[#070707] border border-white/10 rounded-xl px-3 py-2 text-xs text-[#f5f1e8] placeholder-[#9a9995]/50 focus:outline-none focus:border-[#d8b36a]/60"
+                />
+                <input
+                  type="password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder="Confirm new password"
+                  className="bg-[#070707] border border-white/10 rounded-xl px-3 py-2 text-xs text-[#f5f1e8] placeholder-[#9a9995]/50 focus:outline-none focus:border-[#d8b36a]/60"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={actionBusy || !newPassword}
+                className="px-4 py-2 rounded-xl bg-[#d8b36a] hover:bg-[#b98a43] text-[#070707] font-semibold font-mono text-[11px] transition cursor-pointer disabled:opacity-50"
+              >
+                Save New Password
+              </button>
+            </form>
 
             <div className="pt-3 border-t border-white/10 flex flex-wrap gap-3">
               <button
@@ -127,13 +195,21 @@ export default function AdminProfilePage() {
                 disabled={actionBusy || !profile.email}
                 onClick={async () => {
                   setActionBusy(true);
-                  const res = await adminRequestPasswordResetAction(profile.email);
-                  setActionBusy(false);
-                  setActionMsg(
-                    res.success
-                      ? "Password reset link dispatched to your administrative email."
-                      : res.error || "Unable to send password reset link."
-                  );
+                  setActionMsg(null);
+                  try {
+                    const res = await adminRequestPasswordResetAction(profile.email);
+                    setActionMsg({
+                      type: res.success ? "success" : "error",
+                      text: res.success
+                        ? "Password reset link dispatched to your administrative email."
+                        : res.error || "Unable to send password reset link.",
+                    });
+                  } catch (err: unknown) {
+                    const msg = err instanceof Error ? err.message : "Unable to send password reset link.";
+                    setActionMsg({ type: "error", text: msg });
+                  } finally {
+                    setActionBusy(false);
+                  }
                 }}
                 className="flex items-center gap-2 px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-[#f5f1e8] font-mono text-[11px] transition cursor-pointer disabled:opacity-50"
               >
@@ -146,9 +222,23 @@ export default function AdminProfilePage() {
                 disabled={actionBusy}
                 onClick={async () => {
                   setActionBusy(true);
-                  await adminSignOutAllDevicesAction();
-                  setActionBusy(false);
-                  router.push("/admin-login");
+                  setActionMsg(null);
+                  try {
+                    const res = await adminSignOutAllDevicesAction();
+                    if (res.success) {
+                      router.push("/admin-login");
+                    } else {
+                      setActionMsg({
+                        type: "error",
+                        text: res.error || "Failed to revoke sessions across devices.",
+                      });
+                    }
+                  } catch (err: unknown) {
+                    const msg = err instanceof Error ? err.message : "Failed to revoke sessions across devices.";
+                    setActionMsg({ type: "error", text: msg });
+                  } finally {
+                    setActionBusy(false);
+                  }
                 }}
                 className="flex items-center gap-2 px-4 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 font-mono text-[11px] transition cursor-pointer disabled:opacity-50"
               >
