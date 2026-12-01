@@ -1,9 +1,15 @@
 import { NextResponse } from "next/server";
 import crypto from "crypto";
 import { db } from "@/lib/db/store";
+import { checkRateLimit } from "@/lib/security/rateLimit";
 
 export async function POST(request: Request) {
   try {
+    const rateCheck = checkRateLimit(request, "verify-penalty-payment", { windowMs: 5 * 60 * 1000, maxRequests: 15 });
+    if (!rateCheck.allowed) {
+      return NextResponse.json({ error: "Too many verification attempts. Please wait." }, { status: 429 });
+    }
+
     const body = await request.json().catch(() => ({}));
     const { razorpay_order_id, razorpay_payment_id, razorpay_signature, bookingId } = body;
 

@@ -15,7 +15,7 @@ const steps = [
   {
     step: "02",
     title: "Verify Identity Concierge",
-    description: "Instant government ID and biometric verification via secure Supabase document storage.",
+    description: "Fast government ID verification via secure encrypted Supabase document storage.",
     icon: ShieldCheck,
   },
   {

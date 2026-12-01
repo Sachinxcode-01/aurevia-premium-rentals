@@ -2,15 +2,21 @@ import { NextRequest } from "next/server";
 import { successResponse, errorResponse } from "@/lib/api/response";
 import { verifyApiAuth } from "@/lib/auth/rbac";
 import { createServiceSupabaseClient } from "@/lib/supabase/server";
+import { checkRateLimit } from "@/lib/security/rateLimit";
 import Razorpay from "razorpay";
 
 export async function POST(req: NextRequest) {
   try {
+    const rateCheck = checkRateLimit(req, "v1-payments-order", { windowMs: 5 * 60 * 1000, maxRequests: 15 });
+    if (!rateCheck.allowed) {
+      return errorResponse("RATE_LIMITED", "Too many payment order requests. Please wait.", 429);
+    }
+
     const { user, response } = await verifyApiAuth(req);
     if (response || !user) return response!;
 
     const body = await req.json();
-    const { bookingId, amount } = body;
+    const { bookingId } = body;
 
     if (!bookingId) {
       return errorResponse("INVALID_PAYMENT_REQUEST", "bookingId is required", 400);
@@ -34,18 +40,35 @@ export async function POST(req: NextRequest) {
       return errorResponse("FORBIDDEN", "You do not have permission to pay for this booking", 403);
     }
 
-    const payableAmount = Number(booking.total_payable) || Number(amount) || 1000;
+    const payableAmount = Number(booking.total_payable);
+    if (!Number.isFinite(payableAmount) || payableAmount <= 0) {
+      return errorResponse("INVALID_AMOUNT", "Booking has no valid payable balance.", 400);
+    }
     const amountInPaise = Math.round(payableAmount * 100);
 
-    const keyId = process.env.RAZORPAY_KEY_ID || "rzp_test_mockkey123";
-    const keySecret = process.env.RAZORPAY_KEY_SECRET || "mocksecret123";
+    const keyId = process.env.RAZORPAY_KEY_ID || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID;
+    const keySecret = process.env.RAZORPAY_KEY_SECRET;
+    const isProduction = process.env.NODE_ENV === "production" && process.env.ALLOW_DEMO_PAYMENTS !== "true";
+
+    if (!keyId || !keySecret) {
+      if (isProduction) {
+        return errorResponse("GATEWAY_UNCONFIGURED", "Payment gateway credentials are not configured.", 500);
+      }
+      return successResponse({
+        orderId: `order_mock_${Math.random().toString(36).substring(2, 10)}`,
+        amount: amountInPaise,
+        currency: "INR",
+        keyId: keyId || "rzp_test_demo",
+        bookingId: booking.id,
+        referenceCode: booking.reference_code,
+      }, "Razorpay test order initialized");
+    }
 
     const razorpay = new Razorpay({
       key_id: keyId,
       key_secret: keySecret,
     });
 
-    // Create Razorpay Order
     let razorpayOrder;
     try {
       razorpayOrder = await razorpay.orders.create({
@@ -57,8 +80,11 @@ export async function POST(req: NextRequest) {
           profileId: user.id,
         },
       });
-    } catch {
-      // Fallback mock order structure for local development without active secret
+    } catch (rzpErr: unknown) {
+      if (isProduction) {
+        const msg = rzpErr instanceof Error ? rzpErr.message : "Failed to initialize payment order";
+        return errorResponse("PAYMENT_INIT_FAILED", msg, 502);
+      }
       razorpayOrder = {
         id: `order_mock_${Math.random().toString(36).substring(2, 10)}`,
         entity: "order",

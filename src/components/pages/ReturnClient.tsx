@@ -1,13 +1,12 @@
 "use client";
 
 import React, { useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Navbar from "@/components/navigation/Navbar";
 import Footer from "@/components/navigation/Footer";
 import { useCart } from "@/hooks/useCart";
+import { buildWhatsAppUrl } from "@/config/business";
 import {
-  RotateCcw,
   ShieldCheck,
   CheckCircle2,
   Clock,
@@ -17,7 +16,6 @@ import {
   Box,
   FileCheck,
   ArrowRight,
-  AlertCircle,
   Search,
 } from "lucide-react";
 
@@ -32,11 +30,11 @@ export default function ReturnClient() {
     router.push(`/return/booking?ref=${encodeURIComponent(bookingRef.trim().toUpperCase())}`);
   };
 
-  const whatsappUrl = `https://wa.me/919686909048?text=${encodeURIComponent(
+  const whatsappUrl = buildWhatsAppUrl(
     "Hello Prem sir, I am reaching out regarding returning my rental equipment (Reference code: " +
-      (bookingRef.trim().toUpperCase() || "[YOUR_REF]") +
-      ")."
-  )}`;
+    (bookingRef.trim().toUpperCase() || "[YOUR_REF]") +
+    ")."
+  );
 
   return (
     <div className="min-h-screen bg-obsidian text-ivory pb-20 selection:bg-gold-champagne/20 selection:text-ivory">
@@ -146,7 +144,7 @@ export default function ReturnClient() {
                 Instant Deposit Refund
               </h3>
               <p className="text-xs text-muted-gray font-light leading-relaxed">
-                Once the unit clears inspection, the Razorpay security deposit pre-authorization is instantly unlocked back to your original source bank or UPI account.
+                Once the unit clears inspection, any refundable security deposit held on your booking is released back to your original payment method; KYC-verified zero-deposit orders settle with zero hold.
               </p>
             </div>
 

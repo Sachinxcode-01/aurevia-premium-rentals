@@ -1,4 +1,4 @@
-import { CameraSensorSpec } from "../data/cinematography-data";
+import type { CameraSensorSpec } from "../data/cinematography-data";
 
 export interface OpticalCalculationResult {
   horizontalFovDeg: number;

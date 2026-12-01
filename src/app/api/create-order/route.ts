@@ -130,14 +130,18 @@ export async function POST(request: Request) {
 
     const keyId = process.env.RAZORPAY_KEY_ID || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID;
     const keySecret = process.env.RAZORPAY_KEY_SECRET;
+    const isProduction = process.env.NODE_ENV === "production" && process.env.ALLOW_DEMO_PAYMENTS !== "true";
 
     if (!keyId || !keySecret || keyId.includes("PLACEHOLDER") || keySecret.includes("PLACEHOLDER")) {
-      // In development or when credentials are missing/placeholder, return mock order for seamless testing
+      if (isProduction) {
+        return apiError("Payment gateway credentials are not configured.", "GATEWAY_UNCONFIGURED", 500);
+      }
+      // In development or when demo payments are explicitly allowed, return a test order
       return apiSuccess({
         order_id: `order_demo_${Date.now()}`,
         amount: amountPaise,
         currency: "INR",
-        key_id: keyId || "rzp_live_TOkNIiR8SNbuUI",
+        key_id: keyId || "rzp_test_demo",
         breakdown: pricing,
       });
     }
@@ -174,27 +178,27 @@ export async function POST(request: Request) {
         (rzpErr instanceof Error ? rzpErr.message : null) ||
         "Failed to create Razorpay order.";
 
-      // Fallback to demo mode if Razorpay API keys fail authentication or credentials are invalid
-      if (!process.env.RAZORPAY_KEY_SECRET || errorMsg.includes("Authentication") || errorMsg.includes("key")) {
-        return apiSuccess({
-          order_id: `order_demo_${Date.now()}`,
-          amount: amountPaise,
-          currency: "INR",
-          key_id: keyId,
-          breakdown: pricing,
-          warning: errorMsg,
-        });
-      }
+        // Fallback to demo mode only in non-production when Razorpay keys are unconfigured
+        if (!isProduction && (!process.env.RAZORPAY_KEY_SECRET || errorMsg.includes("Authentication") || errorMsg.includes("key"))) {
+          return apiSuccess({
+            order_id: `order_demo_${Date.now()}`,
+            amount: amountPaise,
+            currency: "INR",
+            key_id: keyId,
+            breakdown: pricing,
+            warning: errorMsg,
+          });
+        }
 
+        return apiError(errorMsg, "ORDER_CREATION_FAILED", 500);
+      }
+    } catch (err: unknown) {
+      console.error("Unexpected error in /api/create-order:", err);
+      const errorMsg =
+        (err as any)?.error?.description ||
+        (err as any)?.description ||
+        (err instanceof Error ? err.message : null) ||
+        "Failed to create Razorpay order.";
       return apiError(errorMsg, "ORDER_CREATION_FAILED", 500);
     }
-  } catch (err: unknown) {
-    console.error("Unexpected error in /api/create-order:", err);
-    const errorMsg =
-      (err as any)?.error?.description ||
-      (err as any)?.description ||
-      (err instanceof Error ? err.message : null) ||
-      "Failed to create Razorpay order.";
-    return apiError(errorMsg, "ORDER_CREATION_FAILED", 500);
   }
-}

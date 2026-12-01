@@ -1,9 +1,15 @@
 import { NextResponse } from "next/server";
 import Razorpay from "razorpay";
 import { db } from "@/lib/db/store";
+import { checkRateLimit } from "@/lib/security/rateLimit";
 
 export async function POST(request: Request) {
   try {
+    const rateCheck = checkRateLimit(request, "create-penalty-order", { windowMs: 5 * 60 * 1000, maxRequests: 15 });
+    if (!rateCheck.allowed) {
+      return NextResponse.json({ error: "Too many penalty order requests. Please wait." }, { status: 429 });
+    }
+
     const body = await request.json();
     const { bookingId } = body;
 

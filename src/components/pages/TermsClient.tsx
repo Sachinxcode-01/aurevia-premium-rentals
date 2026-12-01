@@ -13,7 +13,6 @@ import {
   Scale,
   Camera,
   Copyright,
-  Clock,
   RotateCcw,
   CheckCircle2,
 } from "lucide-react";
@@ -162,7 +161,7 @@ export default function TermsClient() {
             </h2>
             <div className="space-y-2">
               <p>
-                <strong>Transparent Pricing:</strong> Standard rental rates are billed at a flat rate of <strong>₹799 per day</strong> (or <strong>₹600 per day</strong> if an authorized promotional code is validated during checkout), unless custom multi-day production packages apply.
+                <strong>Transparent Pricing:</strong> Equipment rental rates are billed transparently per item based on the published daily and weekly rates in our catalogue (starting at <strong>₹799 per day</strong> for flagship mirrorless bodies), with multi-day, weekly, and verified promo code discounts applied automatically at checkout.
               </p>
               <p>
                 <strong>Payment Clearance:</strong> Full payment must be completed and cleared via our secure payment gateway (Razorpay) before equipment is handed over at the studio vault or dispatched via armored delivery courier.

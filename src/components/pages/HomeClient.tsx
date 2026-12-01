@@ -9,7 +9,6 @@ import Navbar from "@/components/navigation/Navbar";
 import ModernHero from "@/components/cinematic/ModernHero";
 import CanonScrollSequence from "@/components/cinematic/CanonScrollSequence";
 import Footer from "@/components/navigation/Footer";
-import Timeline from "@/components/features/Timeline";
 import AnimatedAccordion from "@/components/ui/AnimatedAccordion";
 import ScrollProgressIndicator from "@/components/ui/ScrollProgressIndicator";
 import { useCart } from "@/hooks/useCart";
@@ -17,7 +16,6 @@ import { MOCK_PRODUCTS, MOCK_FAQS, MOCK_BRANDS } from "@/lib/db/mockData";
 import type { FAQ, Product } from "@/lib/db/mockData";
 import { db } from "@/lib/db/store";
 import type { Review } from "@/lib/db/store";
-import { engagementStore, CustomerReview } from "@/lib/db/engagementStore";
 import { realtimeHub } from "@/lib/realtime/realtimeHub";
 import { animate, stagger } from "animejs";
 import ReferralModal from "@/components/referral/ReferralModal";
@@ -928,10 +926,7 @@ export default function HomeClient() {
         </div>
       </section>
 
-      {/* 13. How It Works Timeline */}
-      <Timeline />
-
-      {/* 14. FAQ Accordion */}
+      {/* 13. FAQ Accordion */}
       <section data-reveal className="reveal-section py-24 px-6 md:px-12 bg-charcoal/30 border-t border-b border-white/5 relative z-20">
         <div className="max-w-4xl mx-auto space-y-12">
           <div className="text-center space-y-2">
@@ -988,7 +983,7 @@ export default function HomeClient() {
         <div className="max-w-7xl mx-auto">
           <div className="glass-panel border-gold-champagne/30 rounded-2xl p-6 md:p-12 relative overflow-hidden bg-linear-to-r from-charcoal/90 via-obsidian to-charcoal/90 shadow-2xl">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-              
+
               {/* Text & Action */}
               <div className="lg:col-span-7 space-y-4">
                 <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-gold-champagne/10 border border-gold-champagne/25 text-gold-champagne text-[10px] font-mono font-semibold uppercase tracking-widest">
@@ -1000,7 +995,7 @@ export default function HomeClient() {
                 <p className="text-xs md:text-sm text-muted-gray max-w-xl font-light leading-relaxed">
                   Refer fellow filmmakers, photographers, or production studios. They receive an instant <strong className="text-ivory font-medium">15% discount</strong> voucher pass, and you earn <strong className="text-gold-champagne font-medium">₹500 in rental credits</strong> credited directly to your account.
                 </p>
-                
+
                 <div className="pt-2 flex flex-wrap gap-4 items-center">
                   <button
                     onClick={() => setReferralModalOpen(true)}
@@ -1009,7 +1004,7 @@ export default function HomeClient() {
                     <MessageCircle size={18} className="fill-current" />
                     Share Pass on WhatsApp
                   </button>
-                  
+
                   <button
                     onClick={() => setReferralModalOpen(true)}
                     className="px-5 py-3 bg-white/5 hover:bg-white/10 border border-white/15 text-ivory text-xs font-semibold uppercase tracking-wider rounded-xl flex items-center gap-2 transition cursor-pointer"

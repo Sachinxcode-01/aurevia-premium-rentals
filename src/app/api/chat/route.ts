@@ -188,8 +188,8 @@ function generateResponse(
   const activeCoupons = coupons.filter((c) => c.is_active);
   const couponPills = activeCoupons.length > 0
     ? activeCoupons
-        .map((c) => c.discountFlat ? `**${c.code}** (₹${c.discountFlat} OFF)` : `**${c.code}** (${c.discountPercent}% OFF)`)
-        .join(", ")
+      .map((c) => c.discountFlat ? `**${c.code}** (₹${c.discountFlat} OFF)` : `**${c.code}** (${c.discountPercent}% OFF)`)
+      .join(", ")
     : "Special seasonal discounts available via concierge";
 
   switch (intent) {
@@ -399,7 +399,7 @@ function generateResponse(
         intent,
         message: msg,
         actions: [
-          { label: "Book at Flat Rate", href: "/booking" },
+          { label: "Book Equipment", href: "/booking" },
           { label: "View All Gear", href: "/explore" },
         ],
         suggestedFollowUps: [
@@ -413,10 +413,10 @@ function generateResponse(
     case "coupon": {
       const couponMessage = activeCoupons.length > 0
         ? `🎟️ **Exclusive AUREVIA Production Coupons:**\n\n${activeCoupons
-            .map((c) => c.discountFlat 
-              ? `• **${c.code}**: Flat ₹${c.discountFlat} instant discount on checkout!`
-              : `• **${c.code}**: Instant ${c.discountPercent}% OFF entire rental total!`)
-            .join("\n")}\n\n**How to Redeem:**\n1. Select your dates on the **/booking** page\n2. Enter the code in the **Coupon Code** field\n3. The discount is deducted immediately from your Razorpay total!`
+          .map((c) => c.discountFlat
+            ? `• **${c.code}**: Flat ₹${c.discountFlat} instant discount on checkout!`
+            : `• **${c.code}**: Instant ${c.discountPercent}% OFF entire rental total!`)
+          .join("\n")}\n\n**How to Redeem:**\n1. Select your dates on the **/booking** page\n2. Enter the code in the **Coupon Code** field\n3. The discount is deducted immediately from your Razorpay total!`
         : "🎟️ **Production Coupons:**\n\nThere are no active codes right now. Please check back soon or message our concierge for custom production volume quotes.";
 
       return {

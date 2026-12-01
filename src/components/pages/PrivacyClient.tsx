@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState } from "react";
-import Link from "next/link";
 import Navbar from "@/components/navigation/Navbar";
 import Footer from "@/components/navigation/Footer";
 import { useCart } from "@/hooks/useCart";
@@ -13,7 +12,6 @@ import {
   Server,
   RefreshCw,
   Trash2,
-  Download,
   Mail,
   CheckCircle2,
   Clock,

@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServiceSupabaseClient } from "@/lib/supabase/server";
 import { realtimeHub } from "@/lib/realtime/realtimeHub";
+import { checkRateLimit } from "@/lib/security/rateLimit";
+import { verifyApiAuth } from "@/lib/auth/rbac";
+import { isSupabaseConfigured } from "@/lib/db/store";
 
 export async function GET(req: NextRequest) {
   try {
@@ -42,6 +45,14 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
+    const rateCheck = checkRateLimit(req, "reviews-post", { windowMs: 5 * 60 * 1000, maxRequests: 10 });
+    if (!rateCheck.allowed) {
+      return NextResponse.json(
+        { success: false, error: "Too many review submissions. Please wait a few minutes." },
+        { status: 429 }
+      );
+    }
+
     const body = await req.json();
     const { authorName, rating, quote, productId } = body;
 
@@ -52,17 +63,40 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const numericRating = Math.min(5, Math.max(1, Number(rating) || 5));
+    const numericRating = Math.min(5, Math.max(1, Math.round(Number(rating) || 5)));
     const targetProductId = productId || "p1000000-0000-0000-0000-000000000001";
+    const cleanAuthor = String(authorName).trim().slice(0, 100);
+    const cleanQuote = String(quote).trim().slice(0, 1500);
 
     const supabase = await createServiceSupabaseClient();
+
+    // Determine verifiedRental based on actual completed booking by authenticated user
+    let isVerifiedRental = false;
+    let userEmail = "";
+    if (isSupabaseConfigured()) {
+      const authRes = await verifyApiAuth(req, ["customer", "staff", "admin", "super_admin"]).catch(() => null);
+      if (authRes?.user) {
+        userEmail = authRes.user.email;
+        const { data: completedBookings } = await supabase
+          .from("bookings")
+          .select("id, booking_items(product_id)")
+          .eq("profile_id", authRes.user.id)
+          .in("status", ["completed", "returned"]);
+        if (completedBookings && completedBookings.length > 0) {
+          isVerifiedRental = completedBookings.some((b: any) =>
+            (b.booking_items || []).some((bi: any) => bi.product_id === targetProductId)
+          );
+        }
+      }
+    }
+
     const { data, error } = await supabase
       .from("reviews")
       .insert({
         product_id: targetProductId,
-        author_name: String(authorName).trim(),
+        author_name: cleanAuthor,
         rating: numericRating,
-        quote: String(quote).trim(),
+        quote: cleanQuote,
         is_approved: false, // New reviews require admin moderation
       })
       .select()
@@ -76,13 +110,13 @@ export async function POST(req: NextRequest) {
     const newReview = {
       id: data.id,
       customerName: data.author_name,
-      customerEmail: "",
+      customerEmail: userEmail,
       productName: "Cinema Equipment",
       rating: data.rating,
       title: "Customer Review",
       comment: data.quote,
       status: "pending" as const,
-      verifiedRental: true,
+      verifiedRental: isVerifiedRental,
       createdAt: data.created_at,
     };
 

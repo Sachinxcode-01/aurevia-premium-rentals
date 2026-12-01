@@ -91,7 +91,7 @@ export async function POST(req: NextRequest) {
     if (response || !user) return response!;
 
     const body = await req.json();
-    const { ticketId, replyText, senderName } = body;
+    const { ticketId, replyText } = body;
 
     if (!ticketId || !replyText) {
       return NextResponse.json({ success: false, error: "ticketId and replyText are required" }, { status: 400 });
@@ -142,7 +142,7 @@ export async function POST(req: NextRequest) {
       resource: "support_tickets",
       resourceId: ticketId,
       metadata: { replyId: reply.id },
-    }).catch(() => {});
+    }).catch(() => { });
 
     // 5. Broadcast Realtime Event
     realtimeHub.broadcast("TICKET_UPDATED", { ticketId, status: "pending_customer" }, "admin");

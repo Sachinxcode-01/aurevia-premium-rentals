@@ -4,6 +4,7 @@ import React from "react";
 import Navbar from "@/components/navigation/Navbar";
 import Footer from "@/components/navigation/Footer";
 import { useCart } from "@/hooks/useCart";
+import { BUSINESS_CONFIG } from "@/config/business";
 import { Check } from "lucide-react";
 
 export default function RentalProcessClient() {
@@ -38,7 +39,7 @@ export default function RentalProcessClient() {
             {
               step: "Step 03",
               title: "Concierge Handover",
-              desc: "Collect your equipment directly from our Gadag studio (Javalli Galli) or opt for secure flight-cased delivery to your shoot location.",
+              desc: `Collect your equipment directly from our ${BUSINESS_CONFIG.locations.primaryVault.shortName} (${BUSINESS_CONFIG.locations.primaryVault.street}) or opt for secure flight-cased delivery to your shoot location.`,
             },
             {
               step: "Step 04",
@@ -64,7 +65,7 @@ export default function RentalProcessClient() {
               </p>
               <p className="flex gap-2 items-start">
                 <Check size={14} className="text-gold-champagne shrink-0 mt-0.5" />
-                <span><strong>No Security Deposits:</strong> AUREVIA charges zero security deposits or collateral holds. Pay only the flat rate!</span>
+                <span><strong>Zero Security Deposits (KYC-Verified):</strong> {BUSINESS_CONFIG.depositPolicy.summary}</span>
               </p>
             </div>
 
@@ -75,7 +76,7 @@ export default function RentalProcessClient() {
               </p>
               <p className="flex gap-2 items-start">
                 <Check size={14} className="text-gold-champagne shrink-0 mt-0.5" />
-                <span><strong>Concierge Pickups:</strong> Pickups are available at Gadag studio (Javalli Galli) Mon-Sat 9AM to 7PM. Call hotline at 9686909048 to schedule.</span>
+                <span><strong>Concierge Pickups:</strong> Pickups are available at {BUSINESS_CONFIG.locations.primaryVault.shortName} ({BUSINESS_CONFIG.locations.primaryVault.street}) {BUSINESS_CONFIG.hours.shortSummary}. Call hotline at {BUSINESS_CONFIG.contact.phoneDisplay} to schedule.</span>
               </p>
             </div>
           </div>

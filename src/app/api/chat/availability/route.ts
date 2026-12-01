@@ -1,9 +1,15 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { db } from "@/lib/db/store";
+import { checkRateLimit } from "@/lib/security/rateLimit";
 
 export async function GET(request: NextRequest) {
   try {
+    const rateCheck = checkRateLimit(request, "chat-availability", { windowMs: 60 * 1000, maxRequests: 60 });
+    if (!rateCheck.allowed) {
+      return NextResponse.json({ error: "Too many availability checks. Please wait." }, { status: 429 });
+    }
+
     const { searchParams } = new URL(request.url);
     const startDate = searchParams.get("startDate");
     const endDate = searchParams.get("endDate");

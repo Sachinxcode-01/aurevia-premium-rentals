@@ -6,6 +6,12 @@ import { verifyApiAuth } from "@/lib/auth/rbac";
 
 export async function GET(req: NextRequest) {
   try {
+    const { isSupabaseConfigured } = await import("@/lib/db/store");
+    if (isSupabaseConfigured()) {
+      const { user, response } = await verifyApiAuth(req, ["admin", "staff", "super_admin"]);
+      if (response || !user) return response!;
+    }
+
     const { searchParams } = new URL(req.url);
     const ref = searchParams.get("ref") || searchParams.get("referenceCode") || searchParams.get("id");
 

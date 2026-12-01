@@ -1,3 +1,5 @@
+import { BUSINESS_CONFIG } from "@/config/business";
+
 export interface IndianState {
   code: string;
   name: string;
@@ -48,9 +50,9 @@ export const AUREVIA_COMPANY_GST_DETAILS = {
   pan: "AAHCA1234F",
   stateName: "Karnataka",
   stateCode: "29",
-  address: "Vault 4B, UB City Luxury Tower, Vittal Mallya Road, Bengaluru, Karnataka - 560001",
+  address: BUSINESS_CONFIG.locations.primaryVault.fullAddress,
   email: "billing@aurevia.com",
-  phone: "+91 96869 09048",
+  phone: BUSINESS_CONFIG.contact.phoneDisplay,
   sacCode: "997311",
   sacDescription: "Leasing or rental services of cinema equipment & optical gear without operator",
 };
@@ -209,7 +211,7 @@ export function convertNumberToIndianWords(num: number): string {
   str +=
     Number(match[5]) !== 0
       ? (str !== "" ? "and " : "") +
-        (a[Number(match[5])] || b[Number(match[5][0])] + " " + a[Number(match[5][1])])
+      (a[Number(match[5])] || b[Number(match[5][0])] + " " + a[Number(match[5][1])])
       : "";
 
   return `Indian Rupees ${str.trim()} Only`;

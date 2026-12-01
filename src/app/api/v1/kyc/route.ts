@@ -3,8 +3,9 @@ import { successResponse, errorResponse } from "@/lib/api/response";
 import { verifyApiAuth, recordAuditLog } from "@/lib/auth/rbac";
 import { createServiceSupabaseClient } from "@/lib/supabase/server";
 import { checkRateLimit } from "@/lib/security/rateLimit";
+import { ALLOWED_KYC_DOC_TYPES } from "@/lib/security/sanitize";
 
-export const ALLOWED_DOC_TYPES = ["aadhaar", "pan", "driving_licence", "college_id", "passport"];
+const ALLOWED_DOC_TYPES: readonly string[] = ALLOWED_KYC_DOC_TYPES;
 const ALLOWED_MIME_TYPES = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
 const MAX_FILE_SIZE_BYTES = 15 * 1024 * 1024; // 15 MB
 
@@ -73,7 +74,7 @@ export async function GET(req: NextRequest) {
       try {
         allDocs = JSON.parse(regSetting.value);
         if (!Array.isArray(allDocs)) allDocs = [];
-      } catch {}
+      } catch { }
     }
 
     const userDocs = allDocs.filter((d) => d.profile_id === targetUserId);
@@ -213,7 +214,7 @@ export async function POST(req: NextRequest) {
               if (parsed.origin === parsedEnv.origin && parsed.pathname.startsWith("/storage/v1/")) {
                 isSameOriginSupabaseStorage = true;
               }
-            } catch {}
+            } catch { }
           }
           if (parsed.hostname.endsWith(".supabase.co") && parsed.pathname.startsWith("/storage/v1/")) {
             isSameOriginSupabaseStorage = true;
@@ -286,7 +287,7 @@ export async function POST(req: NextRequest) {
       try {
         allDocs = JSON.parse(regSetting.value);
         if (!Array.isArray(allDocs)) allDocs = [];
-      } catch {}
+      } catch { }
     }
 
     allDocs.unshift(newDoc);
@@ -305,13 +306,13 @@ export async function POST(req: NextRequest) {
       resourceId: newDoc.id,
       metadata: { documentType: normalizedDocType, status: "pending" },
       ipAddress: req.headers.get("x-forwarded-for") || "0.0.0.0",
-    }).catch(() => {});
+    }).catch(() => { });
 
     await supabase.from("notifications").insert({
       profile_id: userId,
       title: "KYC Verification Submitted",
       message: `Your ${normalizedDocType.toUpperCase()} document has been securely submitted and is pending admin approval.`,
-    }).catch(() => {});
+    }).catch(() => { });
 
     const { realtimeHub } = await import("@/lib/realtime/realtimeHub");
     realtimeHub.broadcast("KYC_STATUS_UPDATED", { id: newDoc.id, status: "pending" }, "public_website");
