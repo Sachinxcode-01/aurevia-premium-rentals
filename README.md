@@ -96,13 +96,13 @@ High-end film equipment (such as full-frame 8K mirrorless bodies, anamorphic pri
 
 <div align="center">
 
-<a href="public/readme/aurevia-launch.mp4" title="Watch AUREVIA Launch Film (1080p MP4 · 20s)">
-  <img src="public/readme/aurevia-launch.jpg" alt="AUREVIA Launch Film — 8K Cinema Rigs. Zero Deposit." width="100%" />
+<a href="public/readme/aurevia-launch.mp4" title="Watch Full 1080p MP4 with Audio (20s)">
+  <img src="public/readme/aurevia-launch.webp" alt="AUREVIA Launch Film — 8K Cinema Rigs. Zero Deposit." width="100%" />
 </a>
 
 <br/>
 
-**[▶ Watch Launch Film (1080p MP4 · 20s)](public/readme/aurevia-launch.mp4)**
+**[▶ Watch Full 1080p MP4 with Audio (20s)](public/readme/aurevia-launch.mp4)**
 
 *8K cinema bodies, collimated RF glass, and cleanroom-certified Pelican flight cases — inspect optics in 3D, build your rig, and lock serial-verified gear in minutes with zero deposit.*
 
