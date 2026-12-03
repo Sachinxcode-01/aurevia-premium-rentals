@@ -6,18 +6,21 @@ interface UseImageSequenceOptions {
   totalFrames: number;
   getFrameUrl: (index: number) => string;
   keyframeInterval?: number;
+  enabled?: boolean;
 }
 
 export function useImageSequence({
   totalFrames,
   getFrameUrl,
   keyframeInterval = 5,
+  enabled = true,
 }: UseImageSequenceOptions) {
   const [loadedCount, setLoadedCount] = useState(0);
   const [isReady, setIsReady] = useState(false);
   const cacheRef = useRef<(HTMLImageElement | null)[]>(new Array(totalFrames + 1).fill(null));
 
   useEffect(() => {
+    if (!enabled) return;
     let isCancelled = false;
     let count = 0;
 
@@ -93,7 +96,7 @@ export function useImageSequence({
     return () => {
       isCancelled = true;
     };
-  }, [totalFrames, getFrameUrl, keyframeInterval]);
+  }, [totalFrames, getFrameUrl, keyframeInterval, enabled]);
 
   // Nearest frame fallback if target frame hasn't finished loading yet,
   // plus on-demand priority fetch for the missing target frame

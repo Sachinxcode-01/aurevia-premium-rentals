@@ -1,22 +1,36 @@
-import { Metadata } from "next";
+import type { Metadata } from "next";
 import ReturnClient from "@/components/pages/ReturnClient";
+import StructuredData from "@/components/seo/StructuredData";
+import { buildMetadata } from "@/lib/seo/metadata";
+import { buildBreadcrumbSchema, buildWebPageSchema } from "@/lib/seo/structured-data";
 
-export const metadata: Metadata = {
-  title: "Equipment Return & Handover Hub | AUREVIA",
-  description:
-    "Official equipment return protocol, safe handover guidelines, optical inspection criteria, and instant deposit settlement for AUREVIA rentals.",
-  alternates: {
-    canonical: "https://aurevia-premium-rentals.vercel.app/return",
-  },
-  openGraph: {
-    title: "Equipment Return & Handover | AUREVIA Premium Rentals",
-    description: "Drop-off guidelines, cleanroom sensor check, and deposit release information.",
-    url: "https://aurevia-premium-rentals.vercel.app/return",
-    siteName: "AUREVIA Premium Rentals",
-    type: "website",
-  },
-};
+const PAGE_TITLE = "Equipment Return & Handover Protocol";
+const PAGE_DESCRIPTION =
+  "Official equipment return checklist, Gadag Studio Vault drop-off protocol, optical inspection criteria, and deposit settlement rules for AUREVIA rentals.";
+
+export const metadata: Metadata = buildMetadata({
+  title: PAGE_TITLE,
+  description: PAGE_DESCRIPTION,
+  path: "/return",
+});
 
 export default function ReturnPage() {
-  return <ReturnClient />;
+  return (
+    <>
+      <StructuredData
+        nodes={[
+          buildWebPageSchema({
+            title: PAGE_TITLE,
+            description: PAGE_DESCRIPTION,
+            path: "/return",
+          }),
+          buildBreadcrumbSchema([
+            { name: "Home", path: "/" },
+            { name: "Equipment Return", path: "/return" },
+          ]),
+        ]}
+      />
+      <ReturnClient />
+    </>
+  );
 }

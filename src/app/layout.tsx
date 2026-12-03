@@ -15,6 +15,15 @@ import AmbientParticles from "@/components/effects/AmbientParticles";
 import FloatingWhatsApp from "@/components/ui/FloatingWhatsApp";
 import StickyMobileCTA from "@/components/ui/StickyMobileCTA";
 import CookieConsentBanner from "@/components/compliance/CookieConsentBanner";
+import StructuredData from "@/components/seo/StructuredData";
+import WebVitalsReporter from "@/components/seo/WebVitalsReporter";
+import { SEO_CONFIG } from "@/lib/seo/config";
+import { resolveAbsoluteAssetUrl } from "@/lib/seo/canonical";
+import {
+  buildLocalBusinessSchema,
+  buildOrganizationSchema,
+  buildWebSiteSchema,
+} from "@/lib/seo/structured-data";
 
 const playfair = Playfair_Display({
   variable: "--font-playfair",
@@ -28,68 +37,56 @@ const inter = Inter({
   display: "swap",
 });
 
+const googleVerification =
+  process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION || "google2af6b85353900719";
+const bingVerification = process.env.NEXT_PUBLIC_BING_VERIFICATION;
+
 export const metadata: Metadata = {
   title: {
-    default: "AUREVIA Premium Rentals | Cinema Camera & Lens Concierge",
-    template: "%s | AUREVIA Premium Rentals",
+    default: SEO_CONFIG.defaultTitle,
+    template: SEO_CONFIG.titleTemplate,
   },
-  description: "Rent premium cinema cameras, full-frame mirrorless bodies, cinema lenses, and professional production gear from AUREVIA Premium Rentals by Prem Mundargi. Frame the Extraordinary.",
-  keywords: [
-    "AUREVIA Premium Rentals",
-    "Aurevia camera rentals",
-    "Aurevia rentals",
-    "camera rental Gadag",
-    "camera rental Bangalore",
-    "cinema camera rental Karnataka",
-    "Sony FX3 for rent",
-    "Canon EOS R5 rental",
-    "RED Komodo rental",
-    "rent mirrorless camera",
-    "dslr camera rental Karnataka",
-    "Prem Mundargi camera rentals",
-    "photography gear hire India",
-  ],
-  authors: [{ name: "Prem Mundargi", url: "https://aurevia-premium-rentals.vercel.app" }],
-  creator: "Prem Mundargi",
-  publisher: "AUREVIA Premium Rentals",
-  metadataBase: new URL("https://aurevia-premium-rentals.vercel.app"),
+  description: SEO_CONFIG.defaultDescription,
+  authors: [{ name: SEO_CONFIG.founderName, url: SEO_CONFIG.siteUrl }],
+  creator: SEO_CONFIG.founderName,
+  publisher: SEO_CONFIG.siteName,
+  metadataBase: new URL(SEO_CONFIG.siteUrl),
   icons: {
     icon: [
       { url: "/icon.svg", type: "image/svg+xml" },
-      { url: "/favicon.ico", sizes: "any" }
+      { url: "/favicon.ico", sizes: "any" },
     ],
     shortcut: "/icon.svg",
-    apple: "/icon.svg",
+    apple: "/apple-icon",
   },
-  manifest: "/manifest.json",
+  manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
-    title: "AUREVIA",
+    title: SEO_CONFIG.shortName,
   },
-  alternates: { canonical: "https://aurevia-premium-rentals.vercel.app" },
   openGraph: {
-    title: "AUREVIA Premium Rentals | Frame the Extraordinary",
-    description: "Rent premium cinema cameras, mirrorless bodies, cinema lenses and professional production gear from AUREVIA Premium Rentals by Prem Mundargi.",
-    url: "https://aurevia-premium-rentals.vercel.app",
-    siteName: "AUREVIA Premium Rentals",
+    title: SEO_CONFIG.defaultTitle,
+    description: SEO_CONFIG.defaultDescription,
+    url: SEO_CONFIG.siteUrl,
+    siteName: SEO_CONFIG.siteName,
     images: [
       {
-        url: "https://aurevia-premium-rentals.vercel.app/readme/aurevia-banner.png",
+        url: resolveAbsoluteAssetUrl(SEO_CONFIG.defaultOgImage),
         width: 1200,
         height: 630,
-        alt: "AUREVIA Premium Rentals Concierge",
+        alt: SEO_CONFIG.defaultOgAlt,
       },
     ],
-    locale: "en_IN",
+    locale: SEO_CONFIG.locale,
     type: "website",
   },
   twitter: {
     card: "summary_large_image",
-    title: "AUREVIA Premium Rentals",
-    description: "Rent premium cinema cameras, mirrorless bodies, lenses and professional production gear from AUREVIA Premium Rentals by Prem Mundargi.",
-    images: ["https://aurevia-premium-rentals.vercel.app/readme/aurevia-banner.png"],
-    creator: "@aurevia_rentals",
+    title: SEO_CONFIG.defaultTitle,
+    description: SEO_CONFIG.defaultDescription,
+    images: [resolveAbsoluteAssetUrl(SEO_CONFIG.defaultTwitterImage)],
+    creator: SEO_CONFIG.twitterCreator,
   },
   robots: {
     index: true,
@@ -103,7 +100,8 @@ export const metadata: Metadata = {
     },
   },
   verification: {
-    google: "google2af6b85353900719",
+    google: googleVerification,
+    ...(bingVerification ? { other: { "msvalidate.01": bingVerification } } : {}),
   },
 };
 
@@ -117,41 +115,20 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" data-scroll-behavior="smooth" className={`${playfair.variable} ${inter.variable} h-full antialiased`}>
-      <head>
-        {/* Google Site Verification Meta Tag */}
-        <meta name="google-site-verification" content="google2af6b85353900719" />
-        {/* Core Organization structured JSON-LD data */}
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{
-            __html: JSON.stringify({
-              "@context": "https://schema.org",
-              "@type": "Organization",
-              "name": "AUREVIA Premium Rentals",
-              "alternateName": [
-                "AUREVIA",
-                "Aurevia Camera Rentals",
-                "Aurevia Cinema Vault"
-              ],
-              "url": "https://aurevia-premium-rentals.vercel.app",
-              "logo": "https://aurevia-premium-rentals.vercel.app/icon.svg",
-              "founder": {
-                "@type": "Person",
-                "name": "Prem Mundargi"
-              },
-              "contactPoint": {
-                "@type": "ContactPoint",
-                "telephone": "+919686909048",
-                "contactType": "customer service",
-                "areaServed": "IN",
-                "availableLanguage": ["English", "Kannada", "Hindi"]
-              }
-            })
-          }}
-        />
-      </head>
+    <html
+      lang="en-IN"
+      data-scroll-behavior="smooth"
+      className={`${playfair.variable} ${inter.variable} h-full antialiased`}
+    >
       <body className="min-h-full flex flex-col bg-obsidian text-ivory font-sans selection:bg-gold-champagne/20 selection:text-ivory">
+        <StructuredData
+          nodes={[
+            buildOrganizationSchema(),
+            buildLocalBusinessSchema(),
+            buildWebSiteSchema(),
+          ]}
+        />
+
         {/* Cinematic noise film grain */}
         <div className="film-grain" />
 
@@ -179,6 +156,7 @@ export default function RootLayout({
             </ChatbotProvider>
           </CartProvider>
         </ToastProvider>
+        <WebVitalsReporter />
         <Analytics />
         <SpeedInsights />
       </body>

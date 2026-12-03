@@ -5,6 +5,7 @@ import Navbar from "@/components/navigation/Navbar";
 import Footer from "@/components/navigation/Footer";
 import { useCart } from "@/hooks/useCart";
 import Link from "next/link";
+import Breadcrumbs from "@/components/seo/Breadcrumbs";
 import { Camera, ShieldCheck, Heart, Phone, Mail } from "lucide-react";
 
 export default function AboutClient() {
@@ -15,6 +16,13 @@ export default function AboutClient() {
       <Navbar cartItemCount={cart.length} />
 
       <div className="pt-32 pb-12 px-6 md:px-12 max-w-7xl mx-auto border-b border-white/5">
+        <Breadcrumbs
+          items={[
+            { name: "Home", path: "/" },
+            { name: "About", path: "/about" },
+          ]}
+          className="mb-4"
+        />
         <span className="text-[10px] font-semibold uppercase tracking-[0.25em] text-gold-champagne font-mono block mb-2">
           Bespoke Heritage
         </span>

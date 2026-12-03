@@ -6,6 +6,7 @@ import Navbar from "@/components/navigation/Navbar";
 import Footer from "@/components/navigation/Footer";
 import { useCart } from "@/hooks/useCart";
 import { buildWhatsAppUrl } from "@/config/business";
+import Breadcrumbs from "@/components/seo/Breadcrumbs";
 import {
   ShieldCheck,
   CheckCircle2,
@@ -42,6 +43,13 @@ export default function ReturnClient() {
 
       {/* Header Banner */}
       <header className="pt-32 pb-14 px-6 md:px-12 max-w-7xl mx-auto border-b border-white/5 relative">
+        <Breadcrumbs
+          items={[
+            { name: "Home", path: "/" },
+            { name: "Equipment Return", path: "/return" },
+          ]}
+          className="mb-4"
+        />
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
           <div className="space-y-3">
             <div className="flex items-center gap-2">

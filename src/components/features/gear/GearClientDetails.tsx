@@ -11,11 +11,20 @@ import { useToast } from "@/hooks/useToast";
 import { Star, CheckCircle, Cpu, Heart, ShoppingCart, MessageCircle, Share2, ArrowRight, Eye } from "lucide-react";
 import Link from "next/link";
 import AvailabilityCalendar from "@/components/booking/AvailabilityCalendar";
+import Footer from "@/components/navigation/Footer";
+import Breadcrumbs from "@/components/seo/Breadcrumbs";
+import { BUSINESS_CONFIG, buildWhatsAppUrl } from "@/config/business";
+import { trackSeoEvent } from "@/lib/seo/analytics";
 import { getTomorrowDate, getDefaultReturnDate } from "@/lib/utils/dates";
 
 interface GearClientDetailsProps {
   product: Product;
   slug: string;
+  brandName?: string;
+  categoryName?: string;
+  categorySlug?: string;
+  initialReviews?: Review[];
+  initialRelatedGear?: Product[];
 }
 
 function readFavoritesSafe(): string[] {
@@ -32,18 +41,29 @@ function readFavoritesSafe(): string[] {
   }
 }
 
-export default function GearClientDetails({ product }: GearClientDetailsProps) {
+export default function GearClientDetails({
+  product,
+  brandName,
+  categoryName,
+  categorySlug,
+  initialReviews = [],
+  initialRelatedGear = [],
+}: GearClientDetailsProps) {
   const router = useRouter();
   const { addToCart } = useCart();
   const toast = useToast();
 
   const [activeImage, setActiveImage] = useState(product.imagePrimary);
-  const [relatedGear, setRelatedGear] = useState<Product[]>([]);
+  const [relatedGear, setRelatedGear] = useState<Product[]>(initialRelatedGear);
   const [isFavorite, setIsFavorite] = useState(false);
 
   useEffect(() => {
     setIsFavorite(readFavoritesSafe().includes(product.id));
-  }, [product.id]);
+    trackSeoEvent("equipment_view", {
+      product_slug: product.slug,
+      daily_price_inr: product.dailyPrice,
+    });
+  }, [product.id, product.slug, product.dailyPrice]);
 
   // Reservation Form State with dynamic default dates
   const [startDate, setStartDate] = useState(getTomorrowDate(1));
@@ -57,7 +77,7 @@ export default function GearClientDetails({ product }: GearClientDetailsProps) {
   const [checkingStock, setCheckingStock] = useState(false);
 
   // Reviews
-  const [reviewsList, setReviewsList] = useState<Review[]>([]);
+  const [reviewsList, setReviewsList] = useState<Review[]>(initialReviews);
 
   // Derived state math
   const rentalDays = useMemo(() => {
@@ -91,14 +111,18 @@ export default function GearClientDetails({ product }: GearClientDetailsProps) {
       localStorage.setItem("recently_viewed", JSON.stringify(updated));
     }
 
-    db.getReviews(product.id, true).then(setReviewsList);
-    db.getProducts().then((all) => {
-      const filtered = all
-        .filter((p) => p.id !== product.id && (p.categoryId === product.categoryId || p.brandId === product.brandId))
-        .slice(0, 3);
-      setRelatedGear(filtered.length > 0 ? filtered : all.filter((p) => p.id !== product.id).slice(0, 3));
-    });
-  }, [product]);
+    if (initialReviews.length === 0) {
+      db.getReviews(product.id, true).then(setReviewsList);
+    }
+    if (initialRelatedGear.length === 0) {
+      db.getProducts().then((all) => {
+        const filtered = all
+          .filter((p) => p.id !== product.id && (p.categoryId === product.categoryId || p.brandId === product.brandId))
+          .slice(0, 3);
+        setRelatedGear(filtered.length > 0 ? filtered : all.filter((p) => p.id !== product.id).slice(0, 3));
+      });
+    }
+  }, [product, initialReviews.length, initialRelatedGear.length]);
 
   const handleShare = async () => {
     if (typeof window === "undefined") return;
@@ -165,13 +189,18 @@ export default function GearClientDetails({ product }: GearClientDetailsProps) {
 
   const handleBookNow = () => {
     if (!isAvailable) return;
+    trackSeoEvent("booking_initiated", {
+      product_slug: product.slug,
+      rental_days: rentalDays,
+      estimated_total_inr: estimatedCost,
+    });
     addToCart(product, quantity, startDate, endDate, selectedAddons);
     router.push("/booking");
   };
 
   const generateWhatsAppUrl = () => {
     const message = `Hello AUREVIA, I would like to enquire about renting: ${product.name} from ${startDate} to ${endDate}.`;
-    return `https://wa.me/919686909048?text=${encodeURIComponent(message)}`;
+    return buildWhatsAppUrl(message);
   };
 
   const addonsList: ProductAddon[] = [
@@ -192,18 +221,23 @@ export default function GearClientDetails({ product }: GearClientDetailsProps) {
   ];
 
   return (
-    <main className="min-h-screen bg-obsidian text-ivory pt-24 pb-20 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-obsidian text-ivory flex flex-col">
       <Navbar />
+      <main className="flex-1 pt-24 pb-20 px-4 sm:px-6 lg:px-8">
 
       <div className="max-w-7xl mx-auto">
         {/* Breadcrumb Navigation */}
-        <nav aria-label="Breadcrumb" className="mb-8 text-xs text-muted-gray uppercase tracking-widest flex items-center gap-2">
-          <Link href="/" className="hover:text-gold-champagne transition-colors">Home</Link>
-          <span>/</span>
-          <Link href="/explore" className="hover:text-gold-champagne transition-colors">Explore</Link>
-          <span>/</span>
-          <span className="text-gold-champagne font-medium">{product.name}</span>
-        </nav>
+        <Breadcrumbs
+          items={[
+            { name: "Home", path: "/" },
+            { name: "Explore", path: "/explore" },
+            ...(categorySlug && categoryName
+              ? [{ name: categoryName, path: `/categories/${categorySlug}` }]
+              : []),
+            { name: product.name, path: `/gear/${product.slug}` },
+          ]}
+          className="mb-8"
+        />
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12">
           {/* Gallery Section */}
@@ -317,7 +351,7 @@ export default function GearClientDetails({ product }: GearClientDetailsProps) {
           <div className="lg:col-span-5 space-y-8">
             <div className="space-y-3">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-gold-champagne/10 border border-gold-champagne/20 text-gold-champagne text-xs font-mono tracking-widest uppercase">
-                <CheckCircle className="w-3.5 h-3.5" /> Certified Authentic
+                <CheckCircle className="w-3.5 h-3.5" /> {brandName || "Verified"} • {categoryName || "Rental Gear"}
               </div>
               <h1 className="serif-heading text-3xl sm:text-4xl text-ivory tracking-tight">{product.name}</h1>
               <p className="text-sm text-muted-gray leading-relaxed">{product.description}</p>
@@ -329,9 +363,12 @@ export default function GearClientDetails({ product }: GearClientDetailsProps) {
                 <div>
                   <span className="text-3xl font-bold text-gold-champagne font-mono">₹{product.dailyPrice}</span>
                   <span className="text-xs text-muted-gray ml-2 uppercase tracking-wider">/ day</span>
+                  <span className="block text-[11px] text-muted-gray font-mono mt-1">
+                    Weekly Rate: ₹{product.weeklyPrice.toLocaleString("en-IN")} • +{BUSINESS_CONFIG.pricing.gstRatePercent}% GST
+                  </span>
                 </div>
                 <div className="text-xs text-right font-mono">
-                  <span className="text-muted-gray">Total Units: </span>
+                  <span className="text-muted-gray">Vault Stock: </span>
                   <span className="text-ivory font-bold">{stockRemaining} available</span>
                 </div>
               </div>
@@ -439,11 +476,28 @@ export default function GearClientDetails({ product }: GearClientDetailsProps) {
                   href={generateWhatsAppUrl()}
                   target="_blank"
                   rel="noopener noreferrer"
+                  onClick={() => trackSeoEvent("whatsapp_click", { product_slug: product.slug })}
                   className="w-full py-3 rounded-lg bg-emerald-600/20 border border-emerald-500/30 text-emerald-400 font-semibold hover:bg-emerald-600/30 transition-colors text-xs tracking-wider uppercase flex items-center justify-center gap-2"
                 >
                   <MessageCircle className="w-4 h-4" /> Enquire via Concierge WhatsApp
                 </a>
               </div>
+            </div>
+
+            {/* Rental Eligibility, Deposit & Gadag Pickup/Delivery Info */}
+            <div className="bg-charcoal/40 border border-white/10 rounded-xl p-5 space-y-3 text-xs text-muted-gray leading-relaxed">
+              <h2 className="serif-heading text-base text-ivory">
+                Rental Terms, Pickup &amp; Delivery in Gadag
+              </h2>
+              <p>
+                <strong className="text-ivory font-medium">Included in Case:</strong> Camera body/equipment unit, standard battery &amp; charger, body/lens caps, and protective transport casing.
+              </p>
+              <p>
+                <strong className="text-ivory font-medium">Deposit &amp; KYC:</strong> {BUSINESS_CONFIG.depositPolicy.summary}
+              </p>
+              <p>
+                <strong className="text-ivory font-medium">Pickup &amp; Dispatch:</strong> Free appointment pickup at {BUSINESS_CONFIG.locations.primaryVault.fullAddress} ({BUSINESS_CONFIG.hours.shortSummary}), or delivery to Gadag, Hubballi &amp; Dharwad (₹{BUSINESS_CONFIG.deliveryPolicy.localDeliveryFee}) and regional Karnataka hubs (₹{BUSINESS_CONFIG.deliveryPolicy.regionalDeliveryFee}).
+              </p>
             </div>
           </div>
         </div>
@@ -523,6 +577,8 @@ export default function GearClientDetails({ product }: GearClientDetailsProps) {
           Book Now
         </button>
       </div>
-    </main>
+      </main>
+      <Footer />
+    </div>
   );
 }

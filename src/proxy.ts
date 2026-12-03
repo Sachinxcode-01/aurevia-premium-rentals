@@ -1,14 +1,28 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { isNonProductionIndexableEnvironment } from "@/lib/seo/canonical";
+import { isPrivateNoIndexPath } from "@/lib/seo/robots";
 
 const PROTECTED_CUSTOMER = ["/dashboard", "/profile", "/checkout", "/kyc", "/notifications", "/booking"];
 const AUTH_PAGES         = ["/login", "/register", "/forgot-password", "/reset-password"];
 
+function applyRobotsPolicyHeader(request: NextRequest, response: NextResponse): NextResponse {
+  const { pathname } = request.nextUrl;
+  const host = request.headers.get("host");
+  if (isPrivateNoIndexPath(pathname) || isNonProductionIndexableEnvironment(host)) {
+    response.headers.set("X-Robots-Tag", "noindex, nofollow");
+  }
+  return response;
+}
+
 export async function proxy(request: NextRequest) {
-  // ── Force HTTPS in production ──────────────────────────────────────────────
+  // ── Force HTTPS in production (skip local loopback for local `next start` / CI) ──
+  const reqHost = (request.headers.get("host") || request.nextUrl.hostname || "").split(":")[0].toLowerCase();
+  const isLoopback = reqHost === "localhost" || reqHost === "127.0.0.1" || reqHost === "::1";
   if (
     process.env.NODE_ENV === "production" &&
+    !isLoopback &&
     request.headers.get("x-forwarded-proto") === "http"
   ) {
     const httpsUrl = new URL(request.url);
@@ -68,12 +82,13 @@ export async function proxy(request: NextRequest) {
       res.headers.set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS");
       res.headers.set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Requested-With, X-CSRF-Token, Accept, Accept-Version");
     }
+    res.headers.set("X-Robots-Tag", "noindex, nofollow");
     return res;
   }
 
   // If Supabase is not configured, skip auth middleware
   if (!isSupabaseConfigured) {
-    return NextResponse.next();
+    return applyRobotsPolicyHeader(request, NextResponse.next());
   }
 
   // Skip auth checks on Server Actions and non-GET requests (e.g. form POST, action POST)
@@ -81,7 +96,7 @@ export async function proxy(request: NextRequest) {
   // Running Supabase auth network calls on Server Action POSTs locks the body stream and causes connection resets.
   const isServerAction = request.headers.has("next-action");
   if (request.method !== "GET" || isServerAction) {
-    return NextResponse.next();
+    return applyRobotsPolicyHeader(request, NextResponse.next());
   }
 
   const isProtectedCustomer = PROTECTED_CUSTOMER.some((p) =>
@@ -91,7 +106,7 @@ export async function proxy(request: NextRequest) {
 
   // If this route is neither a protected customer route nor an auth page, skip session refresh
   if (!isProtectedCustomer && !isAuthPage) {
-    return NextResponse.next();
+    return applyRobotsPolicyHeader(request, NextResponse.next());
   }
 
   // Quick check: does the request even carry any Supabase auth cookies?
@@ -108,7 +123,7 @@ export async function proxy(request: NextRequest) {
       return NextResponse.redirect(loginUrl);
     }
     // Visiting an auth page without cookies is completely valid (anonymous user)
-    return NextResponse.next();
+    return applyRobotsPolicyHeader(request, NextResponse.next());
   }
 
   // At this point, the user has an auth cookie and is accessing either a protected page or an auth page.
@@ -164,7 +179,7 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL("/dashboard", request.url));
   }
 
-  return response;
+  return applyRobotsPolicyHeader(request, response);
 }
 
 export const config = {

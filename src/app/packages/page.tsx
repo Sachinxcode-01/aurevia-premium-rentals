@@ -1,35 +1,49 @@
-import { Metadata } from "next";
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import Navbar from "@/components/navigation/Navbar";
 import Footer from "@/components/navigation/Footer";
 import PackagesClient from "./PackagesClient";
+import StructuredData from "@/components/seo/StructuredData";
+import Breadcrumbs from "@/components/seo/Breadcrumbs";
+import { buildMetadata } from "@/lib/seo/metadata";
+import {
+  buildBreadcrumbSchema,
+  buildServiceSchema,
+  buildWebPageSchema,
+} from "@/lib/seo/structured-data";
 import { Sparkles, Shield, Clock, Film } from "lucide-react";
 
-export const metadata: Metadata = {
-  title: "Production Kits & Cinema Packages | Tiered Multi-Day Rates | AUREVIA",
-  description:
-    "Explore curated cinema camera packages and modular custom rig builder with industry-standard tiered multi-day discounts (Weekend 2-day rate, 1-Week 4-day rate, Monthly 12-day rate).",
-  keywords: [
-    "cinema camera packages",
-    "ARRI Alexa Mini LF rental kit",
-    "RED V-Raptor package rental",
-    "Sony FX6 documentary kit",
-    "tiered camera rental pricing",
-    "weekend camera rental discount",
-    "weekly camera package rental",
-    "film production equipment packages",
-  ],
-  openGraph: {
-    title: "Production Kits & Packages with Tiered Multi-Day Rates | AUREVIA",
-    description:
-      "Save up to 60% with AUREVIA's curated cinema production kits and tiered multi-day rate schedule.",
-    type: "website",
-  },
-};
+const PAGE_TITLE = "Production Kits & Cinema Packages in Gadag";
+const PAGE_DESCRIPTION =
+  "Explore curated cinema camera packages and custom rig configurations in Gadag, Karnataka with transparent multi-day rental rates for weekend, weekly, and monthly shoots.";
+
+export const metadata: Metadata = buildMetadata({
+  title: PAGE_TITLE,
+  description: PAGE_DESCRIPTION,
+  path: "/packages",
+});
 
 export default function ProductionPackagesPage() {
   return (
     <div className="min-h-screen bg-black text-white flex flex-col">
+      <StructuredData
+        nodes={[
+          buildWebPageSchema({
+            title: PAGE_TITLE,
+            description: PAGE_DESCRIPTION,
+            path: "/packages",
+          }),
+          buildBreadcrumbSchema([
+            { name: "Home", path: "/" },
+            { name: "Production Kits", path: "/packages" },
+          ]),
+          buildServiceSchema({
+            name: "AUREVIA Turnkey Cinema & Production Packages",
+            description: PAGE_DESCRIPTION,
+            path: "/packages",
+          }),
+        ]}
+      />
       <Navbar />
       <main className="flex-1 pt-28 pb-20">
         {/* Background Ambient Glow */}
@@ -39,6 +53,15 @@ export default function ProductionPackagesPage() {
         </div>
 
         <div className="container relative z-10 mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="mb-6 flex justify-center">
+            <Breadcrumbs
+              items={[
+                { name: "Home", path: "/" },
+                { name: "Production Kits", path: "/packages" },
+              ]}
+            />
+          </div>
+
           {/* ─── HEADER & VALUE PROPOSITION ─── */}
           <div className="mb-10 text-center max-w-4xl mx-auto">
             <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-gold-champagne/30 bg-gold-champagne/10 px-3.5 py-1 text-xs font-mono font-medium text-gold-champagne">

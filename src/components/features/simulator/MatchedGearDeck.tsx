@@ -156,11 +156,11 @@ Simulated via AUREVIA Optical Engine: ${generateShareUrl()}
               <p className="font-mono text-sm font-bold text-white">Starting ₹4,500<span className="text-xs font-normal text-neutral-400">/day</span></p>
             </div>
             <Link
-              href={sensor.matchedProductId ? `/gear/${sensor.matchedProductId}` : "/explore"}
+              href="/explore"
               className="flex items-center gap-1 rounded-lg bg-amber-400 px-3 py-1.5 text-xs font-bold text-black transition-transform hover:scale-105"
             >
               <ShoppingBag className="h-3.5 w-3.5" />
-              Rent Gear
+              Browse Vault
             </Link>
           </div>
         </div>
@@ -190,7 +190,7 @@ Simulated via AUREVIA Optical Engine: ${generateShareUrl()}
               <p className="font-mono text-sm font-bold text-white">Starting ₹2,200<span className="text-xs font-normal text-neutral-400">/day</span></p>
             </div>
             <Link
-              href="/explore?category=lenses"
+              href="/categories/professional-lenses"
               className="flex items-center gap-1 rounded-lg border border-cyan-400/40 bg-cyan-500/10 px-3 py-1.5 text-xs font-bold text-cyan-300 transition-colors hover:bg-cyan-500/20"
             >
               Explore Glass

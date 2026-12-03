@@ -64,9 +64,9 @@ export default function CinematicText({ progress, onExploreClick }: CinematicTex
         <span className="inline-flex items-center gap-1.5 text-[9px] sm:text-[10px] font-mono uppercase tracking-[0.4em] text-gold-champagne bg-gold-champagne/10 px-3.5 py-1 rounded-full border border-gold-champagne/20 shadow-lg">
           <Sparkles size={11} /> AUREVIA PRESENTS
         </span>
-        <h1 className="serif-heading text-3xl sm:text-5xl md:text-6xl lg:text-7xl font-light text-ivory tracking-tight drop-shadow-2xl">
+        <h2 className="serif-heading text-3xl sm:text-5xl md:text-6xl lg:text-7xl font-light text-ivory tracking-tight drop-shadow-2xl">
           Canon <span className="text-gold-champagne">EOS R5</span>
-        </h1>
+        </h2>
         <p className="text-[10px] sm:text-xs tracking-[0.2em] text-muted-gray font-mono">
           The Cinema Vault Series
         </p>

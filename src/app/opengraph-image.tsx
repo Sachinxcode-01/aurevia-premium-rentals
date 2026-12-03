@@ -1,7 +1,7 @@
 import { ImageResponse } from "next/og";
 
 export const runtime = "edge";
-export const alt = "AUREVIA Premium Rentals | Cinema Camera & Lens Concierge";
+export const alt = "Camera Rental in Gadag, Karnataka | AUREVIA Premium Rentals";
 export const size = {
   width: 1200,
   height: 630,
@@ -20,13 +20,13 @@ export default function OpenGraphImage() {
           alignItems: "flex-start",
           justifyContent: "space-between",
           backgroundColor: "#070707",
-          backgroundImage: "radial-gradient(circle at 80% 20%, rgba(216, 179, 106, 0.15) 0%, transparent 60%)",
+          backgroundImage:
+            "radial-gradient(circle at 80% 20%, rgba(216, 179, 106, 0.15) 0%, transparent 60%)",
           padding: "70px 80px",
           fontFamily: "system-ui, sans-serif",
           border: "1px solid rgba(255, 255, 255, 0.1)",
         }}
       >
-        {/* Brand header */}
         <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>
           <div
             style={{
@@ -57,7 +57,7 @@ export default function OpenGraphImage() {
                 fontWeight: 600,
               }}
             >
-              PREM MUNDARGI PRESENTS
+              GADAG STUDIO VAULT • KARNATAKA
             </span>
             <span
               style={{
@@ -67,16 +67,15 @@ export default function OpenGraphImage() {
                 letterSpacing: "0.06em",
               }}
             >
-              AUREVIA
+              AUREVIA PREMIUM RENTALS
             </span>
           </div>
         </div>
 
-        {/* Title and tagline */}
-        <div style={{ display: "flex", flexDirection: "column", gap: "16px", maxWidth: "900px" }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: "16px", maxWidth: "920px" }}>
           <h1
             style={{
-              fontSize: "64px",
+              fontSize: "62px",
               fontWeight: 300,
               color: "#FFFFFF",
               lineHeight: 1.1,
@@ -84,9 +83,9 @@ export default function OpenGraphImage() {
               fontFamily: "Georgia, serif",
             }}
           >
-            Cinema Camera &amp;{" "}
+            Camera &amp; Cinema{" "}
             <span style={{ color: "#D8B36A", fontStyle: "italic", fontWeight: 400 }}>
-              Lens Concierge
+              Equipment Rentals
             </span>
           </h1>
           <p
@@ -98,11 +97,10 @@ export default function OpenGraphImage() {
               fontWeight: 300,
             }}
           >
-            Rent calibrated Sony FX3, Canon EOS R5, RED Komodo, cinema primes &amp; production rigs. Pelican flight cases across South India.
+            Rent calibrated full-frame cameras, lenses, lighting, and stabilizers in Gadag with Hubballi, Dharwad, Belagavi &amp; Bengaluru dispatch.
           </p>
         </div>
 
-        {/* Trust Badges Footer */}
         <div
           style={{
             display: "flex",
@@ -116,14 +114,14 @@ export default function OpenGraphImage() {
           <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
             <div style={{ width: "8px", height: "8px", borderRadius: "50%", backgroundColor: "#10B981" }} />
             <span style={{ color: "#F5F1E8", fontSize: "16px", fontWeight: 500, fontFamily: "monospace" }}>
-              100% Calibrated Sensors
+              Inspected &amp; Calibrated Gear
             </span>
           </div>
 
           <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
             <div style={{ width: "8px", height: "8px", borderRadius: "50%", backgroundColor: "#D8B36A" }} />
             <span style={{ color: "#F5F1E8", fontSize: "16px", fontWeight: 500, fontFamily: "monospace" }}>
-              Zero-Deposit Options
+              Zero Deposit (KYC-Verified)
             </span>
           </div>
 

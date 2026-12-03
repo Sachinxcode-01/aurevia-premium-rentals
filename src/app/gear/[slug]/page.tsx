@@ -1,7 +1,17 @@
-import { Metadata } from "next";
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db/store";
+import { MOCK_BRANDS, MOCK_CATEGORIES } from "@/lib/db/mockData";
 import GearClientDetails from "@/components/features/gear/GearClientDetails";
+import StructuredData from "@/components/seo/StructuredData";
+import { buildProductMetadata } from "@/lib/seo/metadata";
+import {
+  buildBreadcrumbSchema,
+  buildProductSchema,
+  buildWebPageSchema,
+} from "@/lib/seo/structured-data";
+
+export const revalidate = 300;
 
 interface GearPageProps {
   params: Promise<{ slug: string }>;
@@ -11,126 +21,90 @@ export async function generateMetadata({ params }: GearPageProps): Promise<Metad
   const { slug } = await params;
   const product = await db.getProductBySlug(slug);
 
-  if (!product) {
-    return {
-      title: "Gear Not Found | AUREVIA Premium Camera Rentals",
-      description: "The requested camera or equipment piece was not found in the AUREVIA vault.",
-    };
+  if (!product || product.isArchived) {
+    notFound();
   }
 
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://aurevia-premium-rentals.vercel.app";
-  const pageUrl = `${siteUrl}/gear/${product.slug}`;
-
-  return {
-    title: `${product.name} | Rent Professional Cinema Gear`,
-    description: `Rent ${product.name} starting at ₹${product.dailyPrice}/day from AUREVIA Premium Camera Rentals. ${product.description.slice(0, 120)}`,
-    keywords: [
-      product.name,
-      `rent ${product.name}`,
-      `${product.brandId} camera rental`,
-      `${product.categoryId} rental`,
-      "camera equipment rental",
-      "Aurevia camera vault",
-    ],
-    alternates: {
-      canonical: pageUrl,
-    },
-    openGraph: {
-      title: `${product.name} — Rent at ₹${product.dailyPrice}/day | AUREVIA`,
-      description: product.description,
-      url: pageUrl,
-      siteName: "AUREVIA Premium Rentals",
-      images: [
-        {
-          url: product.imagePrimary,
-          width: 1200,
-          height: 630,
-          alt: product.name,
-        },
-      ],
-      type: "website",
-    },
-    twitter: {
-      card: "summary_large_image",
-      title: `${product.name} | Rent at AUREVIA`,
-      description: product.description,
-      images: [product.imagePrimary],
-    },
-  };
+  return buildProductMetadata(product);
 }
 
 export default async function GearDetailsPage({ params }: GearPageProps) {
   const { slug } = await params;
   const product = await db.getProductBySlug(slug);
 
-  if (!product) {
+  if (!product || product.isArchived) {
     notFound();
   }
 
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://aurevia-premium-rentals.vercel.app";
+  const [allProductsRes, brandsRes, categoriesRes, reviewsRes] = await Promise.allSettled([
+    db.getProducts(),
+    db.getBrands(),
+    db.getCategories(),
+    db.getReviews(product.id, true),
+  ]);
 
-  // Structured Data (JSON-LD) for SEO (Product + Breadcrumbs)
-  const jsonLd = {
-    "@context": "https://schema.org",
-    "@graph": [
-      {
-        "@type": "BreadcrumbList",
-        "itemListElement": [
-          {
-            "@type": "ListItem",
-            "position": 1,
-            "name": "Home",
-            "item": siteUrl,
-          },
-          {
-            "@type": "ListItem",
-            "position": 2,
-            "name": "Explore Catalog",
-            "item": `${siteUrl}/explore`,
-          },
-          {
-            "@type": "ListItem",
-            "position": 3,
-            "name": product.name,
-            "item": `${siteUrl}/gear/${product.slug}`,
-          },
-        ],
-      },
-      {
-        "@type": "Product",
-        "name": product.name,
-        "image": product.images && product.images.length > 0 ? product.images : [product.imagePrimary],
-        "description": product.description,
-        "sku": product.id,
-        "brand": {
-          "@type": "Brand",
-          "name": product.brandId ? product.brandId.toUpperCase() : "AUREVIA",
-        },
-        "offers": {
-          "@type": "Offer",
-          "url": `${siteUrl}/gear/${product.slug}`,
-          "priceCurrency": "INR",
-          "price": product.dailyPrice,
-          "availability": product.isArchived
-            ? "https://schema.org/OutOfStock"
-            : "https://schema.org/InStock",
-          "itemCondition": "https://schema.org/UsedCondition",
-          "seller": {
-            "@type": "Organization",
-            "name": "AUREVIA Premium Camera Rentals",
-          },
-        },
-      },
-    ],
-  };
+  const allProducts =
+    allProductsRes.status === "fulfilled" ? allProductsRes.value.filter((p) => !p.isArchived) : [];
+  const brands =
+    brandsRes.status === "fulfilled" && brandsRes.value.length > 0 ? brandsRes.value : MOCK_BRANDS;
+  const categories =
+    categoriesRes.status === "fulfilled" && categoriesRes.value.length > 0
+      ? categoriesRes.value
+      : MOCK_CATEGORIES;
+  const approvedReviews =
+    reviewsRes.status === "fulfilled" ? reviewsRes.value : [];
+
+  const brandName =
+    brands.find((b) => b.id === product.brandId)?.name || product.brandId || "AUREVIA";
+  const category = categories.find((c) => c.id === product.categoryId);
+  const categoryName = category?.name || "Camera Equipment";
+  const categorySlug = category?.slug;
+
+  const relatedFiltered = allProducts
+    .filter(
+      (p) =>
+        p.id !== product.id &&
+        (p.categoryId === product.categoryId || p.brandId === product.brandId)
+    )
+    .slice(0, 3);
+  const relatedGear =
+    relatedFiltered.length > 0
+      ? relatedFiltered
+      : allProducts.filter((p) => p.id !== product.id).slice(0, 3);
+
+  const breadcrumbItems = [
+    { name: "Home", path: "/" },
+    { name: "Explore", path: "/explore" },
+    ...(categorySlug ? [{ name: categoryName, path: `/categories/${categorySlug}` }] : []),
+    { name: product.name, path: `/gear/${product.slug}` },
+  ];
 
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      <StructuredData
+        nodes={[
+          buildWebPageSchema({
+            title: `${product.name} Rental in Gadag | ₹${Math.round(product.dailyPrice).toLocaleString("en-IN")}/Day`,
+            description: product.description,
+            path: `/gear/${product.slug}`,
+          }),
+          buildBreadcrumbSchema(breadcrumbItems),
+          buildProductSchema(product, {
+            brandName,
+            categoryName,
+            approvedReviews,
+          }),
+        ]}
       />
-      <GearClientDetails product={product} slug={slug} />
+      <GearClientDetails
+        product={product}
+        slug={slug}
+        brandName={brandName}
+        categoryName={categoryName}
+        categorySlug={categorySlug}
+        initialReviews={approvedReviews}
+        initialRelatedGear={relatedGear}
+      />
     </>
   );
 }

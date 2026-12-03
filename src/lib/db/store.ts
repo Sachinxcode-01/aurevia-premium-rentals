@@ -228,7 +228,7 @@ let serverInventoryUnits: InventoryUnit[] = [
     id: "u1000000-0000-0000-0000-000000000001",
     productId: "p1000000-0000-0000-0000-000000000001",
     serialNumber: "CN-CAM-01",
-    name: "Canon Camera 1",
+    name: "Canon EOS R5 (Unit 1)",
     status: "available",
     condition: "excellent",
   },
@@ -236,7 +236,7 @@ let serverInventoryUnits: InventoryUnit[] = [
     id: "u1000000-0000-0000-0000-000000000002",
     productId: "p1000000-0000-0000-0000-000000000001",
     serialNumber: "CN-CAM-02",
-    name: "Canon Camera 2",
+    name: "Canon EOS R5 (Unit 2)",
     status: "available",
     condition: "good",
   },
@@ -244,7 +244,7 @@ let serverInventoryUnits: InventoryUnit[] = [
     id: "u1000000-0000-0000-0000-000000000003",
     productId: "p1000000-0000-0000-0000-000000000003",
     serialNumber: "NK-CAM-01",
-    name: "Nikon Camera 1",
+    name: "Nikon Z8 (Unit 1)",
     status: "available",
     condition: "excellent",
   },
@@ -318,7 +318,7 @@ function saveLocalWaitlist(waitlist: WaitlistEntry[]) {
   }
 }
 
-// Local mock storage helpers
+import { BUSINESS_CONFIG } from "@/config/business";
 let serverDrafts: any[] = [];
 let serverHistory: any[] = [];
 let serverRefunds: any[] = [];
@@ -331,10 +331,10 @@ let serverWebsiteSettings: Record<string, string> = {
   homepage_banner_image: "/assets/canon-sequence/frame-210.jpg",
   announcement_bar_text: "⚡ SPECIAL OFFER: Save ₹199/day on all cameras with coupon AUREVIA199!",
   announcement_bar_active: "true",
-  rental_terms: "1. No security deposit or KYC required.\n2. Flat daily rate billing.\n3. Cancel 24h prior for 100% refund.",
-  contact_phone: "+91 96869 09048",
-  contact_email: "prem@aurevia.com",
-  contact_address: "Aurevia Studio Vault, Gadag, Karnataka",
+  rental_terms: "1. Zero security deposit for KYC-verified filmmakers on standard equipment.\n2. Transparent daily rate billing (+18% GST).\n3. Cancel 48h prior for 100% refund.",
+  contact_phone: BUSINESS_CONFIG.contact.phoneDisplay,
+  contact_email: BUSINESS_CONFIG.contact.email,
+  contact_address: BUSINESS_CONFIG.locations.primaryVault.fullAddress,
 };
 
 let previewModeActive = false;
@@ -526,12 +526,24 @@ export async function getSupabase(): Promise<any> {
   }
 }
 
+const LEGACY_PRODUCT_NAME_MAP: Record<string, Record<string, string>> = {
+  "canon-eos-r5": { "canon camera": "Canon EOS R5" },
+  "nikon-z8": { "nikon camera": "Nikon Z8" },
+};
+
+function normalizeProductDisplayName(slug: unknown, rawName: unknown): string {
+  const name = typeof rawName === "string" ? rawName.trim() : "";
+  const slugKey = typeof slug === "string" ? slug.trim().toLowerCase() : "";
+  const replacement = LEGACY_PRODUCT_NAME_MAP[slugKey]?.[name.toLowerCase()];
+  return replacement || name;
+}
+
 function mapDbProductToApp(p: any): Product {
   return {
     id: p.id,
     brandId: p.brand_id,
     categoryId: p.category_id,
-    name: p.name,
+    name: normalizeProductDisplayName(p.slug, p.name),
     slug: p.slug,
     description: p.description,
     dailyPrice: Number(p.daily_price || p.daily_rate || 799),
@@ -1902,7 +1914,7 @@ export const db = {
           id: u.id,
           productId: u.product_id,
           serialNumber: u.serial_number,
-          name: u.serial_number === "CN-CAM-01" ? "Canon Camera 1" : u.serial_number === "CN-CAM-02" ? "Canon Camera 2" : "Nikon Camera 1",
+          name: u.serial_number === "CN-CAM-01" ? "Canon EOS R5 (Unit 1)" : u.serial_number === "CN-CAM-02" ? "Canon EOS R5 (Unit 2)" : "Nikon Z8 (Unit 1)",
           status: u.status,
           condition: u.status === "maintenance" ? "damaged" : "excellent",
         }));
@@ -1925,7 +1937,7 @@ export const db = {
           id: data.id,
           productId: data.product_id,
           serialNumber: data.serial_number,
-          name: data.serial_number === "CN-CAM-01" ? "Canon Camera 1" : data.serial_number === "CN-CAM-02" ? "Canon Camera 2" : "Nikon Camera 1",
+          name: data.serial_number === "CN-CAM-01" ? "Canon EOS R5 (Unit 1)" : data.serial_number === "CN-CAM-02" ? "Canon EOS R5 (Unit 2)" : "Nikon Z8 (Unit 1)",
           status: data.status,
           condition: data.status === "maintenance" ? "damaged" : "excellent",
         };

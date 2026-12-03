@@ -1,60 +1,68 @@
-import { Metadata } from "next";
+import type { Metadata } from "next";
 import FaqClient from "@/components/pages/FaqClient";
+import StructuredData from "@/components/seo/StructuredData";
 import { MOCK_FAQS } from "@/lib/db/mockData";
+import { db } from "@/lib/db/store";
+import { buildMetadata } from "@/lib/seo/metadata";
+import { AEO_FAQS } from "@/lib/seo/faq-data";
+import {
+  buildBreadcrumbSchema,
+  buildFAQSchema,
+  buildWebPageSchema,
+} from "@/lib/seo/structured-data";
 
-export const metadata: Metadata = {
-  title: "Frequently Asked Questions | AUREVIA Camera Rentals",
-  description:
-    "Find answers to common questions about camera rentals, security deposits, KYC verification, delivery, and equipment handling at AUREVIA.",
-  alternates: {
-    canonical: "https://aurevia-premium-rentals.vercel.app/faq",
-  },
-  openGraph: {
-    title: "Frequently Asked Questions — AUREVIA Camera Rentals",
-    description:
-      "Everything you need to know about renting DSLR, mirrorless, and cinema camera gear from AUREVIA.",
-    url: "https://aurevia-premium-rentals.vercel.app/faq",
-    siteName: "AUREVIA Premium Rentals",
-    images: [
-      {
-        url: "https://aurevia-premium-rentals.vercel.app/readme/aurevia-banner.png",
-        width: 1200,
-        height: 630,
-        alt: "AUREVIA FAQ",
-      },
-    ],
-    type: "website",
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "FAQ | AUREVIA Camera Rentals",
-    description:
-      "Answers to camera rental questions, deposits, KYC, and equipment policies.",
-    images: ["https://aurevia-premium-rentals.vercel.app/readme/aurevia-banner.png"],
-  },
-};
+export const revalidate = 3600;
 
-export default function FAQPage() {
-  const jsonLd = {
-    "@context": "https://schema.org",
-    "@type": "FAQPage",
-    "mainEntity": MOCK_FAQS.map((faq) => ({
-      "@type": "Question",
-      "name": faq.question,
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": faq.answer,
-      },
+const PAGE_TITLE = "Camera Rental FAQ | Deposits, KYC & Delivery in Gadag";
+const PAGE_DESCRIPTION =
+  "Direct answers on camera rental pricing, zero security deposit eligibility, Digital KYC documents, Gadag pickup, doorstep delivery, and damage rules at AUREVIA.";
+
+export const metadata: Metadata = buildMetadata({
+  title: PAGE_TITLE,
+  description: PAGE_DESCRIPTION,
+  path: "/faq",
+});
+
+export default async function FAQPage() {
+  let dbFaqs = MOCK_FAQS;
+  try {
+    const fetched = await db.getFAQs();
+    if (fetched && fetched.length > 0) {
+      dbFaqs = fetched;
+    }
+  } catch {
+    // Fallback to seed FAQs
+  }
+
+  const seen = new Set(AEO_FAQS.map((f) => f.question.trim().toLowerCase()));
+  const mergedFaqs = [
+    ...AEO_FAQS.map((f, idx) => ({
+      id: f.id || `aeo-${idx}`,
+      question: f.question,
+      answer: f.answer,
+      category: f.category || "General",
     })),
-  };
+    ...dbFaqs.filter((f) => !seen.has(f.question.trim().toLowerCase())),
+  ];
 
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      <StructuredData
+        nodes={[
+          buildWebPageSchema({
+            title: PAGE_TITLE,
+            description: PAGE_DESCRIPTION,
+            path: "/faq",
+            type: "FAQPage",
+          }),
+          buildBreadcrumbSchema([
+            { name: "Home", path: "/" },
+            { name: "FAQ", path: "/faq" },
+          ]),
+          buildFAQSchema(mergedFaqs),
+        ]}
       />
-      <FaqClient />
+      <FaqClient faqs={mergedFaqs} />
     </>
   );
 }

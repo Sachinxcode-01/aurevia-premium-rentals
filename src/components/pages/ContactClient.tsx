@@ -4,7 +4,10 @@ import React, { useState } from "react";
 import Navbar from "@/components/navigation/Navbar";
 import Footer from "@/components/navigation/Footer";
 import { useCart } from "@/hooks/useCart";
-import { Phone, Mail, MapPin, MessageSquare, CheckCircle, Camera, Code2 } from "lucide-react";
+import { Phone, Mail, MapPin, MessageSquare, CheckCircle, Camera, Code2, Clock } from "lucide-react";
+import { BUSINESS_CONFIG } from "@/config/business";
+import { trackSeoEvent } from "@/lib/seo/analytics";
+import Breadcrumbs from "@/components/seo/Breadcrumbs";
 
 import { submitOnlineEnquiry } from "@/lib/services/publicEngagementService";
 
@@ -63,6 +66,7 @@ export default function ContactClient() {
     });
 
     if (result.success && result.referenceNo) {
+      trackSeoEvent("rental_enquiry", { subject });
       setSubmittedRef(result.referenceNo);
       setSent(true);
       setName("");
@@ -83,6 +87,13 @@ export default function ContactClient() {
 
       {/* Page header */}
       <div className="pt-32 pb-12 px-6 md:px-12 max-w-7xl mx-auto border-b border-white/5">
+        <Breadcrumbs
+          items={[
+            { name: "Home", path: "/" },
+            { name: "Contact", path: "/contact" },
+          ]}
+          className="mb-4"
+        />
         <span className="text-[10px] font-semibold uppercase tracking-[0.25em] text-gold-champagne font-mono block mb-2">
           Concierge Channels
         </span>
@@ -335,14 +346,26 @@ export default function ContactClient() {
         </div>
 
         {/* ── Studio location ── */}
-        <div className="glass-panel border-white/5 rounded-xl p-6 flex flex-col sm:flex-row items-start sm:items-center gap-5">
-          <div className="w-10 h-10 rounded-full bg-gold-champagne/10 border border-gold-champagne/20 flex items-center justify-center shrink-0">
-            <MapPin size={16} className="text-gold-champagne" />
+        <div className="glass-panel border-white/5 rounded-xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5">
+            <div className="w-10 h-10 rounded-full bg-gold-champagne/10 border border-gold-champagne/20 flex items-center justify-center shrink-0">
+              <MapPin size={16} className="text-gold-champagne" />
+            </div>
+            <div>
+              <p className="text-[10px] font-mono uppercase tracking-widest text-gold-champagne mb-0.5">
+                {BUSINESS_CONFIG.locations.primaryVault.name}
+              </p>
+              <p className="text-sm font-semibold text-ivory">
+                {BUSINESS_CONFIG.locations.primaryVault.fullAddress}
+              </p>
+              <p className="text-[11px] text-muted-gray mt-0.5 font-light">
+                Equipment pickup and return by appointment ({BUSINESS_CONFIG.hours.summary}). Concierge email: {BUSINESS_CONFIG.contact.email}.
+              </p>
+            </div>
           </div>
-          <div>
-            <p className="text-[10px] font-mono uppercase tracking-widest text-gold-champagne mb-0.5">Studio &amp; Collection Point</p>
-            <p className="text-sm font-semibold text-ivory">Javalli Galli, Gadag, Karnataka - 582101, India</p>
-            <p className="text-[11px] text-muted-gray mt-0.5 font-light">Equipment pickup and return by appointment only. Contact Prem to schedule.</p>
+          <div className="flex items-center gap-2 text-xs font-mono text-gold-champagne shrink-0">
+            <Clock size={14} />
+            <span>{BUSINESS_CONFIG.hours.shortSummary}</span>
           </div>
         </div>
 

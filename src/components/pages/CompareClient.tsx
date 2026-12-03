@@ -5,10 +5,12 @@ import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
 import Navbar from "@/components/navigation/Navbar";
+import Footer from "@/components/navigation/Footer";
 import { db } from "@/lib/db/store";
 import { Product } from "@/lib/db/mockData";
 import { ArrowLeft, ShoppingCart, RefreshCw, X } from "lucide-react";
 import { useCart } from "@/hooks/useCart";
+import { getTomorrowDate, getDefaultReturnDate } from "@/lib/utils/dates";
 
 // Comprehensive details comparing Canon and Nikon systems
 const COMPARATIVE_SPECS: Record<string, Record<string, string>> = {
@@ -34,15 +36,25 @@ const COMPARATIVE_SPECS: Record<string, Record<string, string>> = {
   }
 };
 
-function ComparePageContent() {
+function CompareIdsReader({ onIds }: { onIds: (ids: string) => void }) {
   const searchParams = useSearchParams();
+  const ids = searchParams.get("ids") || "";
+  useEffect(() => {
+    onIds(ids);
+  }, [ids, onIds]);
+  return null;
+}
+
+function ComparePageContent() {
   const router = useRouter();
-  const idsParam = searchParams.get("ids") || "";
+  const [idsParam, setIdsParam] = useState("");
 
   const { addToCart, cart } = useCart();
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [availability, setAvailability] = useState<Record<string, { available: boolean; qty: number }>>({});
+  const [defaultStart] = useState(() => getTomorrowDate(1));
+  const [defaultEnd] = useState(() => getDefaultReturnDate(3));
 
   useEffect(() => {
     const fetchCompared = async () => {
@@ -56,8 +68,8 @@ function ComparePageContent() {
           const prod = await db.getProductById(id);
           if (prod) {
             fetched.push(prod);
-            // Query live availability for default dates
-            const status = await db.checkAvailability(prod.id, "2026-07-20", "2026-07-23");
+            // Query live availability for upcoming default rental window
+            const status = await db.checkAvailability(prod.id, defaultStart, defaultEnd);
             availMap[prod.id] = { available: status.available, qty: status.remainingQty };
           }
         }
@@ -68,7 +80,7 @@ function ComparePageContent() {
     };
 
     fetchCompared();
-  }, [idsParam]);
+  }, [idsParam, defaultStart, defaultEnd]);
 
   const handleRemove = (productId: string) => {
     const remaining = products.filter((p) => p.id !== productId);
@@ -80,7 +92,7 @@ function ComparePageContent() {
   };
 
   const handleBook = (product: Product) => {
-    addToCart(product, 1, "2026-07-20", "2026-07-23", []);
+    addToCart(product, 1, defaultStart, defaultEnd, []);
     router.push("/booking");
   };
 
@@ -97,6 +109,9 @@ function ComparePageContent() {
 
   return (
     <div className="min-h-screen bg-obsidian text-ivory pb-20">
+      <Suspense fallback={null}>
+        <CompareIdsReader onIds={setIdsParam} />
+      </Suspense>
       <Navbar cartItemCount={cart.length} />
 
       <div className="pt-32 pb-6 px-6 md:px-12 max-w-7xl mx-auto flex items-center justify-between border-b border-white/5">
@@ -168,7 +183,7 @@ function ComparePageContent() {
                 Core Metrics
               </div>
               <div className="py-2.5">Daily Rental Price</div>
-              <div className="py-2.5">Live Availability (Jul 20-23)</div>
+              <div className="py-2.5">Live Availability ({defaultStart} → {defaultEnd})</div>
 
               {specCompareKeys.map((item) => (
                 <div key={item.key} className="py-2.5 border-b border-white/5 truncate">
@@ -263,14 +278,11 @@ function ComparePageContent() {
           </div>
         )}
       </div>
+      <Footer />
     </div>
   );
 }
 
 export default function CompareClient() {
-  return (
-    <Suspense fallback={<div className="min-h-screen bg-obsidian flex items-center justify-center text-xs font-mono text-muted-gray">COMPILING OPTICS MATRIX...</div>}>
-      <ComparePageContent />
-    </Suspense>
-  );
+  return <ComparePageContent />;
 }

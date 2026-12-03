@@ -241,8 +241,8 @@ export function getBrandedTemplate(
                   <td align="left" style="font-size:11px;color:#71717a;line-height:1.6;">
                     <strong style="color:#d8b36a;font-family:Georgia,serif;font-size:12px;">Prem Mundargi</strong><br>
                     Founder &amp; Managing Director &bull; <strong style="color:#e4e4e7;">AUREVIA Premium Rentals</strong><br>
-                    <span>Studio Vault, Gadag Main Road, Karnataka, India - 582101</span><br>
-                    <span>Direct Calling: <strong style="color:#e4e4e7;">+91 96869 09048</strong></span> &bull; <span>Hubli &bull; Dharwad &bull; Bangalore</span>
+                    <span>Javalli Galli, Gadag Main Road, Gadag, Karnataka 582101, India</span><br>
+                    <span>Direct Calling: <strong style="color:#e4e4e7;">+91 96869 09048</strong></span> &bull; <span>Gadag &bull; Hubballi &bull; Dharwad &bull; Belagavi &bull; Bengaluru</span>
                   </td>
                 </tr>
               </table>
@@ -977,7 +977,7 @@ export async function sendHandoverDispatchReceipt(
     { recipientEmail: customerEmail, recipientName: booking.contactName }
   );
 
-  const text = `Dear ${booking.contactName || "Customer"},\n\nYour equipment for booking #${refCode} has been handed over at the studio counter.\n\nScheduled Return Cutoff: ${booking.endDate}\nDispatched by: ${details.staffName || "Studio Counter"}\n\nNeed support? Contact 24/7 concierge at +91 96869 09048.`;
+  const text = `Dear ${booking.contactName || "Customer"},\n\nYour equipment for booking #${refCode} has been handed over at the studio counter.\n\nScheduled Return Cutoff: ${booking.endDate}\nDispatched by: ${details.staffName || "Studio Counter"}\n\nNeed support? Contact studio concierge (07:00 AM – 10:00 PM IST) at +91 96869 09048.`;
 
   await sendEmail({
     to: customerEmail,

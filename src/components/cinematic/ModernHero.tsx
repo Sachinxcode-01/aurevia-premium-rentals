@@ -20,56 +20,98 @@ import {
 } from "lucide-react";
 import GridBackground from "@/components/effects/GridBackground";
 import { getTomorrowDate, getDefaultReturnDate } from "@/lib/utils/dates";
+import { BUSINESS_CONFIG, buildWhatsAppUrl } from "@/config/business";
+import type { Product } from "@/lib/db/mockData";
 
 interface ModernHeroProps {
   onExploreClick?: () => void;
   onShowcaseClick?: () => void;
+  featuredProducts?: Product[];
+  reviewStats?: { average: number; count: number } | null;
 }
 
-const HERO_FEATURED_GEAR = [
+interface HeroGearCard {
+  id: string;
+  href: string;
+  name: string;
+  category: string;
+  tagline: string;
+  price: number;
+  badge: string;
+  image: string;
+  specs: string[];
+}
+
+const DEFAULT_HERO_GEAR: HeroGearCard[] = [
   {
     id: "canon-eos-r5",
-    slug: "canon-eos-r5",
-    name: "Canon EOS R5 Cinema Pack",
+    href: "/gear/canon-eos-r5",
+    name: "Canon EOS R5",
     category: "Mirrorless / Cinema",
-    tagline: "45MP Full-Frame • 8K RAW Video • 8-Stops IBIS",
+    tagline: "45MP Full-Frame • 8K RAW Internal • 8-Stops IBIS",
     price: 799,
-    badge: "Most Popular",
+    badge: "Flagship",
     image: "/assets/canon-sequence/frame-210.jpg",
-    specs: ["8K RAW Internal", "45MP Stills", "Dual Pixel CMOS AF II", "Sensor Sanitized"],
+    specs: ["8K RAW Internal", "45MP Full-Frame CMOS", "8-Stops IBIS", "Sensor Sanitized"],
   },
   {
     id: "nikon-z8",
-    slug: "nikon-z8",
-    name: "Nikon Z8 Flagship Body",
+    href: "/gear/nikon-z8",
+    name: "Nikon Z8",
     category: "Mirrorless / Cinema",
     tagline: "45.7MP Stacked CMOS • 8K 60p N-RAW Internal",
     price: 799,
-    badge: "Flagship",
+    badge: "8K 60p",
     image: "https://images.unsplash.com/photo-1516035069371-29a1b244cc32?q=80&w=600&auto=format&fit=crop",
-    specs: ["8K 60p N-RAW", "Stacked High-Speed Sensor", "Deep Learning AF", "Weather Sealed"],
+    specs: ["8K 60p N-RAW", "45.7MP Stacked CMOS", "5.5-Stops IBIS", "Weather Sealed"],
   },
   {
-    id: "l-series-glass",
-    slug: "canon-eos-r5",
-    name: "L-Series Prime & Zoom Optics",
+    id: "professional-lenses",
+    href: "/categories/professional-lenses",
+    name: "Professional Cinema & Prime Lenses",
     category: "Optics / Lenses",
-    tagline: "Ultra-Sharp Cinema Primes • Collimated Glass",
+    tagline: "Bench-Tested RF, Z & Cinema Primes • Collimated",
     price: 499,
-    badge: "Cinema Glass",
+    badge: "Optics Vault",
     image: "https://images.unsplash.com/photo-1617005082133-548c4dd27f35?q=80&w=600&auto=format&fit=crop",
-    specs: ["Circular 9-Blade Aperture", "Nano USM Motors", "Fluorine Coated", "Collimated"],
+    specs: ["Collimated Optics", "Fast Prime & Zoom", "Pelican Flight Cases", "Gadag Dispatch"],
   },
 ];
 
-export default function ModernHero({ onExploreClick, onShowcaseClick }: ModernHeroProps) {
+export default function ModernHero({
+  onExploreClick,
+  onShowcaseClick,
+  featuredProducts,
+  reviewStats,
+}: ModernHeroProps) {
   const router = useRouter();
   const [activeGearIndex, setActiveGearIndex] = useState(0);
 
-  const [heroBadge, setHeroBadge] = useState("AUREVIA VAULT • OFFICIAL CAMERA & CINEMA RENTALS");
-  const [heroTagline, setHeroTagline] = useState("By Prem Mundargi • Frame the Extraordinary");
+  const heroGear: HeroGearCard[] = React.useMemo(() => {
+    if (!featuredProducts || featuredProducts.length === 0) {
+      return DEFAULT_HERO_GEAR;
+    }
+    const mapped: HeroGearCard[] = featuredProducts.slice(0, 3).map((p, idx) => ({
+      id: p.id,
+      href: `/gear/${p.slug}`,
+      name: p.name,
+      category: "Verified Rental Gear",
+      tagline: Object.values(p.specs || {}).slice(0, 3).join(" • ") || p.description.slice(0, 55),
+      price: p.dailyPrice,
+      badge: idx === 0 ? "Most Requested" : p.inventoryQty > 0 ? "Available" : "Reserved",
+      image: p.imagePrimary,
+      specs: Object.values(p.specs || {}).slice(0, 4),
+    }));
+    if (mapped.length < 3) {
+      mapped.push(DEFAULT_HERO_GEAR[2]);
+    }
+    return mapped;
+  }, [featuredProducts]);
+
+  const [heroBadge, setHeroBadge] = useState("AUREVIA VAULT • GADAG, KARNATAKA CAMERA RENTALS");
+  const [heroTagline, setHeroTagline] = useState(`By ${BUSINESS_CONFIG.brand.founder} • Frame the Extraordinary`);
   const [heroSubtitle, setHeroSubtitle] = useState(
-    "South India's premier camera equipment concierge. Rent calibrated cinema cameras, full-frame mirrorless bodies, cinema lenses, and production stabilizers with zero-deposit options and doorstep Pelican flight cases."
+    "Rent calibrated full-frame cameras, cinema lenses, lighting, and stabilizers from AUREVIA in Gadag, Karnataka. Transparent daily pricing, KYC zero-deposit eligibility, and Pelican flight-case dispatch across Hubballi, Dharwad, Belagavi, and Bengaluru."
   );
 
   const [searchQuery, setSearchQuery] = useState("");
@@ -96,7 +138,7 @@ export default function ModernHero({ onExploreClick, onShowcaseClick }: ModernHe
     };
   }, []);
 
-  const activeGear = HERO_FEATURED_GEAR[activeGearIndex];
+  const activeGear = heroGear[activeGearIndex] || heroGear[0];
 
   const handleSearchAvailability = (e: React.FormEvent) => {
     e.preventDefault();
@@ -109,7 +151,7 @@ export default function ModernHero({ onExploreClick, onShowcaseClick }: ModernHe
     router.push(`/explore?${params.toString()}`);
   };
 
-  const whatsappInquiryUrl = `https://wa.me/919686909048?text=${encodeURIComponent(
+  const whatsappInquiryUrl = buildWhatsAppUrl(
     "Hello Prem sir, Greetings! 👋✨\n\nI would like to enquire about camera & lens rental availability from AUREVIA Premium Rentals:\n\n📷 *Interested Equipment:* " +
       activeGear.name +
       "\n📅 *Pickup Date:* " +
@@ -117,7 +159,7 @@ export default function ModernHero({ onExploreClick, onShowcaseClick }: ModernHe
       "\n🔄 *Return Date:* " +
       returnDate +
       "\n\nCould you please share live availability and rental quote? Thank you!"
-  )}`;
+  );
 
   return (
     <GridBackground className="w-full bg-obsidian text-ivory relative overflow-hidden border-b border-white/10 pt-28 sm:pt-32 pb-16 md:pb-24">
@@ -137,14 +179,16 @@ export default function ModernHero({ onExploreClick, onShowcaseClick }: ModernHe
 
           <div className="hidden sm:flex items-center gap-4 text-xs font-mono text-muted-gray">
             <a
-              href="tel:+919686909048"
+              href={BUSINESS_CONFIG.contact.phoneHref}
               className="flex items-center gap-1.5 hover:text-gold-champagne transition"
             >
               <Phone size={12} className="text-gold-champagne" />
-              <span>Direct: +91 96869 09048</span>
+              <span>Direct: {BUSINESS_CONFIG.contact.phoneDisplay}</span>
             </a>
             <span className="text-white/20">•</span>
-            <span>Gadag Vault &amp; Bangalore Hub</span>
+            <Link href="/locations/gadag" className="hover:text-gold-champagne transition">
+              {BUSINESS_CONFIG.locations.primaryVault.shortName} &amp; Karnataka Dispatch
+            </Link>
           </div>
         </div>
 
@@ -201,10 +245,16 @@ export default function ModernHero({ onExploreClick, onShowcaseClick }: ModernHe
               <div className="space-y-1 text-center md:text-left">
                 <div className="flex items-center justify-center md:justify-start gap-1">
                   <Star size={14} className="fill-gold text-gold" />
-                  <span className="text-base font-bold font-mono text-ivory">4.95/5</span>
+                  <span className="text-base font-bold font-mono text-ivory">
+                    {reviewStats && reviewStats.count > 0
+                      ? `${reviewStats.average}/5`
+                      : "7AM–10PM"}
+                  </span>
                 </div>
                 <span className="text-[10px] text-muted-gray uppercase font-mono tracking-wider block">
-                  Verified Reviews
+                  {reviewStats && reviewStats.count > 0
+                    ? `${reviewStats.count} Approved Review${reviewStats.count === 1 ? "" : "s"}`
+                    : "Daily Studio Hours"}
                 </span>
               </div>
 
@@ -214,7 +264,7 @@ export default function ModernHero({ onExploreClick, onShowcaseClick }: ModernHe
                   <span className="text-base font-bold font-mono text-ivory">100%</span>
                 </div>
                 <span className="text-[10px] text-muted-gray uppercase font-mono tracking-wider block">
-                  Cleanroom Tested
+                  Inspected Before Dispatch
                 </span>
               </div>
 
@@ -224,7 +274,7 @@ export default function ModernHero({ onExploreClick, onShowcaseClick }: ModernHe
                   <span className="text-base font-bold font-mono text-ivory">₹0</span>
                 </div>
                 <span className="text-[10px] text-muted-gray uppercase font-mono tracking-wider block">
-                  Zero Deposit Scheme
+                  KYC Zero Deposit
                 </span>
               </div>
             </div>
@@ -262,7 +312,7 @@ export default function ModernHero({ onExploreClick, onShowcaseClick }: ModernHe
                     {activeGear.tagline}
                   </span>
                   <Link
-                    href={`/gear/${activeGear.slug}`}
+                    href={activeGear.href}
                     className="p-2 rounded-full bg-gold-champagne/20 hover:bg-gold-champagne text-gold-champagne hover:text-obsidian transition-colors border border-gold-border/40"
                     aria-label={`View details for ${activeGear.name}`}
                   >
@@ -274,9 +324,9 @@ export default function ModernHero({ onExploreClick, onShowcaseClick }: ModernHe
               {/* Details & Specs */}
               <div className="space-y-3">
                 <div className="flex items-baseline justify-between">
-                  <h3 className="serif-heading text-lg sm:text-xl font-light text-ivory">
+                  <h2 className="serif-heading text-lg sm:text-xl font-light text-ivory">
                     {activeGear.name}
-                  </h3>
+                  </h2>
                   <div className="text-right">
                     <span className="text-base sm:text-lg font-bold font-mono text-gold-champagne">
                       ₹{activeGear.price.toLocaleString("en-IN")}
@@ -301,9 +351,10 @@ export default function ModernHero({ onExploreClick, onShowcaseClick }: ModernHe
 
               {/* Selector Tabs */}
               <div className="grid grid-cols-3 gap-2 pt-2 border-t border-white/10">
-                {HERO_FEATURED_GEAR.map((gear, idx) => (
+                {heroGear.map((gear, idx) => (
                   <button
                     key={gear.id}
+                    type="button"
                     onClick={() => setActiveGearIndex(idx)}
                     className={`py-2 px-1 rounded text-[10px] font-mono font-semibold transition-all cursor-pointer truncate ${
                       activeGearIndex === idx
@@ -311,7 +362,7 @@ export default function ModernHero({ onExploreClick, onShowcaseClick }: ModernHe
                         : "bg-white/3 text-muted-gray hover:text-ivory border border-white/5 hover:border-white/20"
                     }`}
                   >
-                    {gear.name.split(" ")[0]} {gear.name.split(" ")[1]}
+                    {gear.name.split(" ").slice(0, 2).join(" ")}
                   </button>
                 ))}
               </div>

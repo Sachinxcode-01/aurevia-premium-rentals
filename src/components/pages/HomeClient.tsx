@@ -21,6 +21,7 @@ import { animate, stagger } from "animejs";
 import ReferralModal from "@/components/referral/ReferralModal";
 import PromotionalDeadlineTimer from "@/components/home/PromotionalDeadlineTimer";
 import { getTomorrowDate, getDefaultReturnDate } from "@/lib/utils/dates";
+import { BUSINESS_CONFIG } from "@/config/business";
 
 const CameraShowroom = dynamic(
   () => import("@/components/three/CameraShowroom"),
@@ -49,19 +50,59 @@ import {
   Share2,
 } from "lucide-react";
 
-export default function HomeClient() {
+interface HomeClientProps {
+  initialProducts?: Product[];
+  initialFaqs?: FAQ[];
+  initialReviews?: Review[];
+}
+
+export default function HomeClient({
+  initialProducts,
+  initialFaqs,
+  initialReviews,
+}: HomeClientProps = {}) {
   const router = useRouter();
   const { cart, addToCart } = useCart();
 
-  const [reviewsList, setReviewsList] = React.useState<Review[]>([]);
+  const [reviewsList, setReviewsList] = React.useState<Review[]>(initialReviews ?? []);
   const [revName, setRevName] = React.useState("");
   const [revQuote, setRevQuote] = React.useState("");
   const [revRating, setRevRating] = React.useState(5);
   const [revSuccess, setRevSuccess] = React.useState(false);
 
-  const [faqsList, setFaqsList] = React.useState<FAQ[]>([]);
-  const [productsList, setProductsList] = React.useState<Product[]>([]);
+  const [faqsList, setFaqsList] = React.useState<FAQ[]>(initialFaqs ?? MOCK_FAQS);
+  const [productsList, setProductsList] = React.useState<Product[]>(initialProducts ?? MOCK_PRODUCTS);
   const [referralModalOpen, setReferralModalOpen] = React.useState(false);
+  const [showroomVisible, setShowroomVisible] = React.useState(false);
+  const showroomHostRef = useRef<HTMLElement>(null);
+
+  const reviewStats = React.useMemo(() => {
+    if (!reviewsList || reviewsList.length === 0) return null;
+    const sum = reviewsList.reduce((acc, r) => acc + r.rating, 0);
+    return {
+      average: Number((sum / reviewsList.length).toFixed(2)),
+      count: reviewsList.length,
+    };
+  }, [reviewsList]);
+
+  useEffect(() => {
+    const el = showroomHostRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") {
+      setShowroomVisible(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setShowroomVisible(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "450px 0px" }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   React.useEffect(() => {
     db.getFAQs().then(setFaqsList);
@@ -356,6 +397,8 @@ export default function HomeClient() {
 
       {/* 2. Flagship Modern Hero with Official Brand H1, Live Search & Dynamic Dates */}
       <ModernHero
+        featuredProducts={finalProducts}
+        reviewStats={reviewStats}
         onExploreClick={() => router.push("/explore")}
         onShowcaseClick={() => {
           const el = document.getElementById("optics-showcase");
@@ -621,7 +664,7 @@ export default function HomeClient() {
             {categories.map((cat) => (
               <Link
                 key={cat.slug}
-                href={`/explore?category=${cat.slug}`}
+                href={`/categories/${cat.slug}`}
                 onMouseMove={handleMouseMove}
                 onMouseLeave={handleMouseLeave}
                 onTouchStart={handleTouchStart}
@@ -685,8 +728,8 @@ export default function HomeClient() {
         </div>
       </section>
 
-      {/* 5. Interactive Showroom */}
-      <section data-reveal className="reveal-section py-24 px-6 md:px-12 max-w-7xl mx-auto relative z-20">
+      {/* 5. Interactive Showroom (Deferred until approaching viewport) */}
+      <section ref={showroomHostRef} data-reveal className="reveal-section py-24 px-6 md:px-12 max-w-7xl mx-auto relative z-20">
         <div className="space-y-4 mb-10 text-left">
           <span className="text-[10px] font-semibold uppercase tracking-[0.25em] text-gold-champagne font-mono block">
             Digital Showroom
@@ -699,7 +742,16 @@ export default function HomeClient() {
           </p>
         </div>
 
-        <CameraShowroom />
+        {showroomVisible ? (
+          <CameraShowroom />
+        ) : (
+          <div className="h-150 w-full rounded-2xl bg-charcoal/40 border border-white/5 flex flex-col items-center justify-center space-y-3 shadow-2xl">
+            <span className="font-mono text-xs text-gold-champagne tracking-widest uppercase">
+              3D OPTICS SHOWROOM READY
+            </span>
+            <p className="text-xs text-muted-gray">Scroll here to load interactive Canon EOS R5 3D inspection.</p>
+          </div>
+        )}
       </section>
 
       {/* 6. Rental Process Timeline */}
@@ -760,8 +812,8 @@ export default function HomeClient() {
 
           <div className="premium-surface glass-panel border-white/5 p-8 rounded-xl space-y-4 text-center">
             <div className="w-12 h-12 rounded-full bg-gold-champagne/10 text-gold-champagne flex items-center justify-center mx-auto"><Clock size={22} /></div>
-            <h3 className="serif-heading text-lg font-light text-ivory">24/7 Concierge Hotline</h3>
-            <p className="text-xs text-muted-gray leading-relaxed font-light">Get custom support directly from Prem (9686909048) on location pickups, setup questions, or last-minute extensions.</p>
+            <h3 className="serif-heading text-lg font-light text-ivory">Daily Studio Concierge</h3>
+            <p className="text-xs text-muted-gray leading-relaxed font-light">Get direct booking and pickup support from {BUSINESS_CONFIG.brand.founder} ({BUSINESS_CONFIG.contact.phoneDisplay}) during {BUSINESS_CONFIG.hours.shortSummary}.</p>
           </div>
         </div>
       </section>
@@ -811,8 +863,8 @@ export default function HomeClient() {
             </div>
             <div className="space-y-2 text-center p-4">
               <CheckCircle2 aria-hidden="true" size={24} className="mx-auto text-gold-champagne" />
-              <h4 className="font-semibold text-ivory">Zero Security Deposit</h4>
-              <p className="text-[11px] text-muted-gray leading-relaxed">Absolute trust. Rent without locking capital on security deposits.</p>
+              <h4 className="font-semibold text-ivory">{BUSINESS_CONFIG.depositPolicy.headline}</h4>
+              <p className="text-[11px] text-muted-gray leading-relaxed">Approved Digital KYC unlocks ₹0 security deposit on standard equipment rentals.</p>
             </div>
             <div className="space-y-2 text-center p-4">
               <CheckCircle2 aria-hidden="true" size={24} className="mx-auto text-gold-champagne" />
@@ -1022,6 +1074,7 @@ export default function HomeClient() {
                     src="/referral-banner.jpg"
                     alt="AUREVIA VIP Referral Pass Banner"
                     fill
+                    sizes="(max-width: 1024px) 100vw, 40vw"
                     className="object-cover"
                   />
                   <div className="absolute inset-0 bg-black/30 group-hover:bg-black/10 transition-colors flex items-center justify-center">

@@ -1,163 +1,98 @@
-import { Metadata } from "next";
+import type { Metadata } from "next";
 import HomeClient from "@/components/pages/HomeClient";
+import StructuredData from "@/components/seo/StructuredData";
+import { MOCK_FAQS, MOCK_PRODUCTS } from "@/lib/db/mockData";
+import { db } from "@/lib/db/store";
+import { buildMetadata } from "@/lib/seo/metadata";
+import { SEO_CONFIG } from "@/lib/seo/config";
+import { AEO_FAQS } from "@/lib/seo/faq-data";
+import {
+  buildBreadcrumbSchema,
+  buildFAQSchema,
+  buildImageObjectSchema,
+  buildOfferCatalogSchema,
+  buildVideoObjectSchema,
+  buildWebPageSchema,
+} from "@/lib/seo/structured-data";
 
-export const metadata: Metadata = {
-  title: "AUREVIA Premium Rentals | Cinema Camera & Lens Concierge",
-  description:
-    "Rent premium cinema cameras, full-frame mirrorless bodies, cinema lenses, and production gear from AUREVIA Premium Rentals by Prem Mundargi. 100% calibrated sensors, zero-deposit options, and Pelican flight cases across Karnataka & India.",
-  keywords: [
-    "AUREVIA Premium Rentals",
-    "Aurevia camera rentals",
-    "Aurevia rentals",
-    "camera rental Gadag",
-    "camera rental Bangalore",
-    "cinema camera rental Karnataka",
-    "rent Sony FX3",
-    "rent Canon EOS R5",
-    "RED Komodo rental",
-    "cinema lens rental",
-    "Prem Mundargi camera rentals",
-    "professional photography gear hire India",
-  ],
-  alternates: {
-    canonical: "https://aurevia-premium-rentals.vercel.app",
-  },
-  openGraph: {
-    title: "AUREVIA Premium Rentals | Cinema Camera & Lens Concierge",
-    description:
-      "Rent premium cinema cameras, full-frame mirrorless bodies, cinema lenses, and production gear from AUREVIA Premium Rentals by Prem Mundargi. Frame the Extraordinary.",
-    url: "https://aurevia-premium-rentals.vercel.app",
-    siteName: "AUREVIA Premium Rentals",
-    images: [
-      {
-        url: "https://aurevia-premium-rentals.vercel.app/readme/aurevia-banner.png",
-        width: 1200,
-        height: 630,
-        alt: "AUREVIA Premium Rentals Cinema & Camera Vault",
-      },
-    ],
-    type: "website",
-    locale: "en_IN",
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "AUREVIA Premium Rentals | Cinema Camera & Lens Concierge",
-    description:
-      "Rent premium cinema cameras, mirrorless bodies, cinema lenses and professional production gear from Prem Mundargi.",
-    images: ["https://aurevia-premium-rentals.vercel.app/readme/aurevia-banner.png"],
-    creator: "@aurevia_rentals",
-  },
-};
+export const revalidate = 300;
 
-export default function HomePage() {
-  const jsonLd = {
-    "@context": "https://schema.org",
-    "@graph": [
-      {
-        "@type": "WebSite",
-        "@id": "https://aurevia-premium-rentals.vercel.app/#website",
-        "url": "https://aurevia-premium-rentals.vercel.app",
-        "name": "AUREVIA Premium Rentals",
-        "alternateName": [
-          "AUREVIA",
-          "Aurevia Premium Rentals",
-          "Aurevia Camera Rentals",
-          "Aurevia Cinema Vault",
-        ],
-        "description": "Professional Cinema Camera, Lens & Production Gear Concierge Rentals",
-        "publisher": {
-          "@id": "https://aurevia-premium-rentals.vercel.app/#organization",
-        },
-        "potentialAction": {
-          "@type": "SearchAction",
-          "target": {
-            "@type": "EntryPoint",
-            "urlTemplate":
-              "https://aurevia-premium-rentals.vercel.app/explore?search={search_term_string}",
-          },
-          "query-input": "required name=search_term_string",
-        },
-      },
-      {
-        "@type": "Organization",
-        "@id": "https://aurevia-premium-rentals.vercel.app/#organization",
-        "name": "AUREVIA Premium Rentals",
-        "legalName": "AUREVIA Premium Camera Rentals",
-        "url": "https://aurevia-premium-rentals.vercel.app",
-        "logo": "https://aurevia-premium-rentals.vercel.app/icon.svg",
-        "founder": {
-          "@type": "Person",
-          "name": "Prem Mundargi",
-        },
-        "contactPoint": {
-          "@type": "ContactPoint",
-          "telephone": "+919686909048",
-          "contactType": "customer service",
-          "areaServed": "IN",
-          "availableLanguage": ["English", "Kannada", "Hindi"],
-        },
-      },
-      {
-        "@type": ["LocalBusiness", "Store"],
-        "@id": "https://aurevia-premium-rentals.vercel.app/#localbusiness",
-        "name": "AUREVIA Premium Rentals",
-        "image": "https://aurevia-premium-rentals.vercel.app/readme/aurevia-banner.png",
-        "telephone": "+919686909048",
-        "email": "premmundargi135@gmail.com",
-        "address": {
-          "@type": "PostalAddress",
-          "streetAddress": "Aurevia Studio Vault, Gadag Main Road",
-          "addressLocality": "Gadag",
-          "addressRegion": "Karnataka",
-          "postalCode": "582101",
-          "addressCountry": "IN",
-        },
-        "geo": {
-          "@type": "GeoCoordinates",
-          "latitude": 15.4319,
-          "longitude": 75.6318,
-        },
-        "priceRange": "₹₹₹",
-        "url": "https://aurevia-premium-rentals.vercel.app",
-        "openingHoursSpecification": [
-          {
-            "@type": "OpeningHoursSpecification",
-            "dayOfWeek": [
-              "Monday",
-              "Tuesday",
-              "Wednesday",
-              "Thursday",
-              "Friday",
-              "Saturday",
-              "Sunday",
-            ],
-            "opens": "07:00",
-            "closes": "22:00",
-          },
-        ],
-      },
-      {
-        "@type": "BreadcrumbList",
-        "@id": "https://aurevia-premium-rentals.vercel.app/#breadcrumb",
-        "itemListElement": [
-          {
-            "@type": "ListItem",
-            "position": 1,
-            "name": "Home",
-            "item": "https://aurevia-premium-rentals.vercel.app",
-          },
-        ],
-      },
-    ],
-  };
+  export const metadata: Metadata = buildMetadata({
+    absoluteTitle: SEO_CONFIG.defaultTitle,
+    description: SEO_CONFIG.defaultDescription,
+    path: "/",
+  });
 
-  return (
-    <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
-      />
-      <HomeClient />
-    </>
-  );
-}
+  export default async function HomePage() {
+    const [productsRes, faqsRes, reviewsRes] = await Promise.allSettled([
+      db.getProducts(),
+      db.getFAQs(),
+      db.getReviews(undefined, true),
+    ]);
+
+    const products =
+      productsRes.status === "fulfilled" && productsRes.value.length > 0
+        ? productsRes.value.filter((p) => !p.isArchived)
+        : MOCK_PRODUCTS;
+
+    const dbFaqs =
+      faqsRes.status === "fulfilled" && faqsRes.value.length > 0
+        ? faqsRes.value
+        : MOCK_FAQS;
+
+    const approvedReviews =
+      reviewsRes.status === "fulfilled" ? reviewsRes.value : [];
+
+    // Combine DB FAQs with AEO core answers while deduplicating similar questions
+    const seenQuestions = new Set(dbFaqs.map((f) => f.question.trim().toLowerCase()));
+    const extraAeoFaqs = AEO_FAQS.filter(
+      (f) => !seenQuestions.has(f.question.trim().toLowerCase())
+    )
+      .slice(0, 4)
+      .map((f, idx) => ({
+        id: f.id || `aeo-${idx}`,
+        question: f.question,
+        answer: f.answer,
+        category: f.category || "General",
+      }));
+
+    const combinedFaqs = [...dbFaqs, ...extraAeoFaqs];
+
+    return (
+      <>
+      <StructuredData
+          nodes={[
+            buildWebPageSchema({
+              title: SEO_CONFIG.defaultTitle,
+              description: SEO_CONFIG.defaultDescription,
+              path: "/",
+            }),
+            buildBreadcrumbSchema([{ name: "Home", path: "/" }]),
+            buildOfferCatalogSchema(
+              products,
+              "AUREVIA Camera & Cinema Equipment Rental Vault",
+              "/"
+            ),
+            buildFAQSchema(combinedFaqs),
+            buildImageObjectSchema({
+              url: "/assets/canon-sequence/frame-210.jpg",
+              caption: "Canon EOS R5 full-frame camera available for rent at AUREVIA Gadag Studio Vault",
+            }),
+            buildVideoObjectSchema({
+              name: "AUREVIA Canon EOS R5 Commercial Showcase",
+              description:
+                "Commercial camera showcase demonstrating the Canon EOS R5 optical precision available for rental in Gadag, Karnataka.",
+              contentUrl: "/assets/videos/canonvideo.mp4",
+              thumbnailUrl: "/assets/canon-sequence/frame-210.jpg",
+              uploadDate: "2026-10-01",
+            }),
+          ]}
+        />
+        <HomeClient
+          initialProducts={products}
+          initialFaqs={combinedFaqs}
+          initialReviews={approvedReviews}
+        />
+      </>
+    );
+  }

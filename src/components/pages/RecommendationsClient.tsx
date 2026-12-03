@@ -11,6 +11,9 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import Navbar from "@/components/navigation/Navbar";
+import Footer from "@/components/navigation/Footer";
+import Breadcrumbs from "@/components/seo/Breadcrumbs";
 
 type Purpose = "portraits" | "events" | "wildlife" | "cinema" | "casual";
 type Experience = "beginner" | "pro";
@@ -18,7 +21,7 @@ type Experience = "beginner" | "pro";
 export default function RecommendationsClient() {
   const toast = useToast();
   const router = useRouter();
-  const { addToCart } = useCart();
+  const { addToCart, cart } = useCart();
 
   // Wizard state
   const [step, setStep] = useState(1);
@@ -190,10 +193,29 @@ export default function RecommendationsClient() {
   };
 
   return (
-    <div className="flex-1 flex flex-col bg-obsidian py-12 px-4 relative">
+    <div className="min-h-screen flex flex-col bg-obsidian text-ivory relative">
+      <Navbar cartItemCount={cart.length} />
       <div className="film-grain opacity-10" />
-      
-      <div className="max-w-xl mx-auto w-full flex-1 flex flex-col justify-center">
+
+      <div className="pt-28 pb-6 px-6 md:px-12 max-w-4xl mx-auto w-full text-center space-y-2">
+        <div className="flex justify-center mb-3">
+          <Breadcrumbs
+            items={[
+              { name: "Home", path: "/" },
+              { name: "Explore Gear", path: "/explore" },
+              { name: "Recommendations", path: "/explore/recommendations" },
+            ]}
+          />
+        </div>
+        <h1 className="serif-heading text-3xl md:text-4xl font-light text-ivory">
+          Camera &amp; Lens <span className="text-gold">Recommendation Wizard</span>
+        </h1>
+        <p className="text-xs text-muted-gray max-w-xl mx-auto font-light">
+          Match your shoot type, experience level, and dates against live AUREVIA Studio Vault availability.
+        </p>
+      </div>
+
+      <div className="max-w-xl mx-auto w-full flex-1 flex flex-col justify-center px-4 pb-16">
         {/* Progress bar */}
         {step < 4 && (
           <div className="flex gap-2 mb-8 justify-center">
@@ -449,6 +471,7 @@ export default function RecommendationsClient() {
           )}
         </div>
       </div>
+      <Footer />
     </div>
   );
 }

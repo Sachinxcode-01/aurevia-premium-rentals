@@ -1,35 +1,57 @@
 "use client";
 
-import { useEffect, useState, useMemo, Suspense } from "react";
+import { useCallback, useEffect, useState, useMemo, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import Image from "next/image";
 import Navbar from "@/components/navigation/Navbar";
 import Footer from "@/components/navigation/Footer";
 import { db } from "@/lib/db/store";
-import { Product, MOCK_CATEGORIES, MOCK_BRANDS } from "@/lib/db/mockData";
+import { Product, Category, MOCK_CATEGORIES, MOCK_BRANDS } from "@/lib/db/mockData";
 import { useCart } from "@/hooks/useCart";
 import { Search, SlidersHorizontal, Heart, RefreshCw, Info, ArrowRight, Eye, X, ArrowDownUp, CheckCircle2, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { animate, stagger } from "animejs";
 import HoverCard from "@/components/motion/HoverCard";
 import { getTomorrowDate, getDefaultReturnDate } from "@/lib/utils/dates";
+import Breadcrumbs from "@/components/seo/Breadcrumbs";
+import { trackSeoEvent } from "@/lib/seo/analytics";
 
-function ExplorePageContent() {
+interface ExploreClientProps {
+  initialProducts?: Product[];
+  categories?: Category[];
+}
+
+function ExploreUrlParamsSync({
+  onParams,
+}: {
+  onParams: (search: string, category: string) => void;
+}) {
   const searchParams = useSearchParams();
-  const router = useRouter();
-  const initialSearch = searchParams.get("search") || "";
-  const initialCategory = searchParams.get("category") || "";
+  const q = searchParams.get("search") || "";
+  const c = searchParams.get("category") || "";
 
+  useEffect(() => {
+    if (q || c) {
+      onParams(q, c);
+    }
+  }, [q, c, onParams]);
+
+  return null;
+}
+
+function ExplorePageContent({ initialProducts, categories }: ExploreClientProps) {
+  const router = useRouter();
   const { addToCart, cart } = useCart();
+  const activeCategories = categories && categories.length > 0 ? categories : MOCK_CATEGORIES;
 
   // Search & Filter State
-  const [searchQuery, setSearchQuery] = useState(initialSearch);
-  const [selectedCategory, setSelectedCategory] = useState(initialCategory);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState("");
   const [selectedBrand, setSelectedBrand] = useState("");
   const [availableOnly, setAvailableOnly] = useState(false);
   const [sortBy, setSortBy] = useState<"featured" | "price-asc" | "price-desc" | "rating" | "name">("featured");
-  const [products, setProducts] = useState<Product[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [products, setProducts] = useState<Product[]>(initialProducts ?? []);
+  const [loading, setLoading] = useState(!initialProducts);
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [retryToken, setRetryToken] = useState(0);
 
@@ -47,13 +69,29 @@ function ExplorePageContent() {
   const [startDate, setStartDate] = useState(getTomorrowDate(1));
   const [endDate, setEndDate] = useState(getDefaultReturnDate(3));
 
-  // Load products based on filters
+  // Load products based on filters (skip redundant loading flash when SSR data matches unfiltered view)
   useEffect(() => {
     let active = true;
+    const isUnfilteredInitial =
+      Boolean(initialProducts) &&
+      !searchQuery &&
+      !selectedCategory &&
+      !selectedBrand &&
+      retryToken === 0;
+
+    if (isUnfilteredInitial && initialProducts) {
+      setProducts(initialProducts);
+      setLoading(false);
+      return;
+    }
+
     const fetchProducts = async () => {
       setLoading(true);
         setFetchError(null);
         try {
+          if (searchQuery.trim()) {
+            trackSeoEvent("equipment_search", { query_length: searchQuery.trim().length });
+          }
           const list = await db.getProducts({
             search: searchQuery,
             categorySlug: selectedCategory,
@@ -95,7 +133,7 @@ function ExplorePageContent() {
       return () => {
         active = false;
       };
-}, [searchQuery, selectedCategory, selectedBrand, retryToken]);
+}, [searchQuery, selectedCategory, selectedBrand, retryToken, initialProducts]);
 
 // Filtered & Sorted products computation
 const filteredAndSortedProducts = useMemo(() => {
@@ -143,21 +181,47 @@ const handleBookNow = (product: Product) => {
   router.push("/booking");
 };
 
+const handleSyncParams = useCallback((search: string, category: string) => {
+  if (search) setSearchQuery(search);
+  if (category) setSelectedCategory(category);
+}, []);
+
 return (
   <div className="min-h-screen bg-obsidian text-ivory pb-32 md:pb-20">
+    <Suspense fallback={null}>
+      <ExploreUrlParamsSync onParams={handleSyncParams} />
+    </Suspense>
     <Navbar cartItemCount={cart.length} />
 
     {/* Hero Header spacer */}
     <div className="pt-32 pb-12 px-6 md:px-12 max-w-7xl mx-auto border-b border-white/5">
+      <Breadcrumbs
+        items={[
+          { name: "Home", path: "/" },
+          { name: "Explore Gear", path: "/explore" },
+        ]}
+        className="mb-4"
+      />
       <span className="text-[10px] font-semibold uppercase tracking-[0.25em] text-gold-champagne font-mono block mb-2">
         Aurevia Showroom
       </span>
       <h1 className="serif-heading text-4xl md:text-5xl lg:text-6xl font-light text-ivory">
-        Explore Professional <span className="text-gold">Optics & Gear</span>
+        Explore Professional <span className="text-gold">Optics &amp; Gear</span>
       </h1>
       <p className="text-sm text-muted-gray mt-3 max-w-2xl font-light">
-        Browse our curated catalog of elite cinema cameras, mirrorless bodies, prime lenses, and studio stabilization rigs.
+        Browse our curated catalog of cinema cameras, mirrorless bodies, prime lenses, stabilizers, and lighting available for rent in Gadag and across Karnataka.
       </p>
+      <div className="mt-5 flex flex-wrap gap-2">
+        {activeCategories.map((cat) => (
+          <Link
+            key={cat.slug}
+            href={`/categories/${cat.slug}`}
+            className="px-3 py-1 rounded-full bg-white/5 border border-white/10 hover:border-gold-champagne/40 text-[11px] font-mono text-ivory/80 hover:text-gold-champagne transition"
+          >
+            {cat.name}
+          </Link>
+        ))}
+      </div>
     </div>
 
     {/* Main Grid */}
@@ -619,10 +683,6 @@ return (
 );
 }
 
-export default function ExploreClient() {
-  return (
-    <Suspense fallback={<div className="min-h-screen bg-obsidian flex items-center justify-center text-xs font-mono text-muted-gray">LOADING VAULT CATALOG...</div>}>
-      <ExplorePageContent />
-    </Suspense>
-  );
+export default function ExploreClient({ initialProducts, categories }: ExploreClientProps = {}) {
+  return <ExplorePageContent initialProducts={initialProducts} categories={categories} />;
 }

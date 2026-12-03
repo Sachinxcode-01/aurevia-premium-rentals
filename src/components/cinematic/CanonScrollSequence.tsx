@@ -30,6 +30,26 @@ export default function CanonScrollSequence({ onExploreClick }: CanonScrollSeque
 
   const [scrollProgress, setScrollProgress] = useState(0);
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
+  const [isNearViewport, setIsNearViewport] = useState(false);
+
+  useEffect(() => {
+    const target = containerRef.current;
+    if (!target || typeof IntersectionObserver === "undefined") {
+      setIsNearViewport(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setIsNearViewport(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "600px 0px" }
+    );
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     const mediaQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -39,11 +59,12 @@ export default function CanonScrollSequence({ onExploreClick }: CanonScrollSeque
     return () => mediaQuery.removeEventListener("change", handler);
   }, []);
 
-  // Progressive image preloader hook
+  // Progressive image preloader hook (deferred until sequence approaches viewport)
   const { progressPct, isReady, getFrameImage, loadedCount } = useImageSequence({
     totalFrames: TOTAL_FRAMES,
     getFrameUrl,
     keyframeInterval: 5,
+    enabled: isNearViewport && !prefersReducedMotion,
   });
 
   // Current frame index for HUD telemetry & render
@@ -157,9 +178,9 @@ export default function CanonScrollSequence({ onExploreClick }: CanonScrollSeque
           <span className="text-[10px] uppercase font-mono tracking-widest text-gold-champagne px-3 py-1 rounded-full bg-gold-champagne/10 border border-gold-champagne/20">
             AUREVIA Vault Series
           </span>
-          <h1 className="serif-heading text-4xl sm:text-6xl font-light tracking-tight">
+          <h2 className="serif-heading text-4xl sm:text-6xl font-light tracking-tight">
             CANON EOS R5 CINEMA PACK
-          </h1>
+          </h2>
           <p className="text-sm text-muted-gray leading-relaxed max-w-lg mx-auto font-light">
             45MP full-frame sensor, 8K RAW video recording, and Dual Pixel CMOS AF II precision tracking.
           </p>

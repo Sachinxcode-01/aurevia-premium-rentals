@@ -61,15 +61,15 @@ export async function GET(request: NextRequest) {
       startDate,
       endDate,
       cameras: {
-        "Canon Camera 1": {
+        "Canon EOS R5 (Unit 1)": {
           available: checkUnitAvailability("u1") && canonUnits.some(u => u.id === "u1"),
           condition: canonUnits.find(u => u.id === "u1")?.condition ?? "unknown",
         },
-        "Canon Camera 2": {
+        "Canon EOS R5 (Unit 2)": {
           available: checkUnitAvailability("u2") && canonUnits.some(u => u.id === "u2"),
           condition: canonUnits.find(u => u.id === "u2")?.condition ?? "unknown",
         },
-        "Nikon Camera 1": {
+        "Nikon Z8 (Unit 1)": {
           available: checkUnitAvailability("u3") && nikonUnits.some(u => u.id === "u3"),
           condition: nikonUnits.find(u => u.id === "u3")?.condition ?? "unknown",
         }

@@ -3,15 +3,12 @@ import Navbar from "@/components/navigation/Navbar";
 import CustomerKycSection from "@/components/features/dashboard/CustomerKycSection";
 import Link from "next/link";
 import { ArrowLeft, ShieldCheck, Lock, CheckCircle2 } from "lucide-react";
+import { buildPrivateMetadata } from "@/lib/seo/metadata";
 
-export const metadata: Metadata = {
-  title: "Identity Verification (KYC) | AUREVIA Premium Rentals",
-  description:
-    "Verify your filmmaker identity to unlock zero-deposit equipment dispatch and express studio handover at AUREVIA.",
-  alternates: {
-    canonical: "https://aurevia-premium-rentals.vercel.app/kyc",
-  },
-};
+export const metadata: Metadata = buildPrivateMetadata(
+  "Identity Verification (KYC)",
+  "Verify your filmmaker identity to unlock zero-deposit equipment dispatch and express studio handover at AUREVIA."
+);
 
 export default function KycPage() {
   return (

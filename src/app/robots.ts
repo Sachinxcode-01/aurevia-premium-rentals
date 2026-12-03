@@ -1,35 +1,49 @@
-import { MetadataRoute } from "next";
-import { BUSINESS_CONFIG } from "@/config/business";
-
-const PRIVATE_ROUTES = [
-  "/api/",
-  "/dashboard/",
-  "/admin/",
-  "/cart",
-  "/checkout",
-  "/booking/confirmation",
-  "/kyc",
-  "/verify/",
-  "/return/booking",
-  "/reset-password",
-  "/forgot-password",
-];
+import type { MetadataRoute } from "next";
+import { SEO_CONFIG } from "@/lib/seo/config";
+import {
+  AI_SEARCH_BOTS,
+  AI_TRAINING_BOTS,
+  DUPLICATE_QUERY_DISALLOW,
+  PRIVATE_DISALLOW_PATHS,
+  SEARCH_ENGINE_BOTS,
+  shouldAllowAiTrainingCrawlers,
+} from "@/lib/seo/robots";
 
 export default function robots(): MetadataRoute.Robots {
-  const baseUrl = BUSINESS_CONFIG.brand.siteUrl;
+  const disallowList = [...PRIVATE_DISALLOW_PATHS, ...DUPLICATE_QUERY_DISALLOW];
+  const allowTraining = shouldAllowAiTrainingCrawlers();
+
   return {
     rules: [
       {
         userAgent: "*",
         allow: "/",
-        disallow: PRIVATE_ROUTES,
+        disallow: disallowList,
       },
-      {
-        userAgent: "Googlebot",
+      ...SEARCH_ENGINE_BOTS.map((bot) => ({
+        userAgent: bot,
         allow: "/",
-        disallow: PRIVATE_ROUTES,
-      },
+        disallow: disallowList,
+      })),
+      ...AI_SEARCH_BOTS.map((bot) => ({
+        userAgent: bot,
+        allow: "/",
+        disallow: disallowList,
+      })),
+      ...AI_TRAINING_BOTS.map((bot) =>
+        allowTraining
+          ? {
+              userAgent: bot,
+              allow: "/",
+              disallow: disallowList,
+            }
+          : {
+              userAgent: bot,
+              disallow: "/",
+            }
+      ),
     ],
-    sitemap: `${baseUrl}/sitemap.xml`,
+    sitemap: `${SEO_CONFIG.siteUrl}/sitemap.xml`,
+    host: SEO_CONFIG.siteUrl,
   };
 }

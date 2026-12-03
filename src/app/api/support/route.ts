@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db/store";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { BUSINESS_CONFIG } from "@/config/business";
 
 export async function POST(request: Request) {
   try {
@@ -36,7 +37,10 @@ export async function POST(request: Request) {
     }
 
     // 2. Routing: technical to Sachin, rental to Prem
-    const assignedTo = category === "technical" ? "sachin@aurevia.com" : "prem@aurevia.com";
+    const assignedTo =
+      category === "technical"
+        ? BUSINESS_CONFIG.contact.techEmail
+        : BUSINESS_CONFIG.contact.email;
 
     // 3. Create Ticket
     const ticket = await db.createSupportTicket({

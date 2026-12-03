@@ -14,7 +14,8 @@ import {
   MessageCircle,
 } from "lucide-react";
 import { Logo } from "@/components/ui/Logo";
-import { getAdminLoginUrl } from "@/config/business";
+import { BUSINESS_CONFIG, buildWhatsAppUrl, getAdminLoginUrl } from "@/config/business";
+import { trackSeoEvent } from "@/lib/seo/analytics";
 
 export default function Footer() {
   const adminBaseOverride =
@@ -24,9 +25,9 @@ export default function Footer() {
       : undefined);
   const adminUrl = getAdminLoginUrl(adminBaseOverride);
 
-  const whatsappUrl = `https://wa.me/919686909048?text=${encodeURIComponent(
+  const whatsappUrl = buildWhatsAppUrl(
     "Hello Prem sir, Greetings! 👋✨\n\nI would like to enquire about equipment availability and book gear from AUREVIA Premium Rentals:\n\n🎬 *Project / Shoot Type:*\n📅 *Pickup Date:*\n🔄 *Return Date:*\n📍 *Location:*\n\n📷 *Requested Equipment:*\n• Camera Body / Lenses:\n\nCould you please share the quote and confirm reservation? Thank you! 🙏"
-  )}`;
+  );
 
   return (
     <footer className="relative bg-black border-t border-white/10 text-ivory z-20 overflow-hidden">
@@ -88,28 +89,28 @@ export default function Footer() {
               </Link>
             </div>
             <p className="text-xs text-muted-gray font-light leading-relaxed max-w-sm">
-              <strong className="text-ivory font-medium">AUREVIA Premium Rentals</strong> is South India&apos;s premier cinema equipment concierge, founded by Prem Mundargi. Supplying calibrated cinema bodies, cinema glass, and production grip across Karnataka and India.
+              <strong className="text-ivory font-medium">{BUSINESS_CONFIG.brand.fullName}</strong> is Gadag&apos;s camera and cinema equipment rental vault, founded by {BUSINESS_CONFIG.brand.founder}. Supplying inspected bodies, optics, lighting, and stabilizers across Gadag, Hubballi, Dharwad, Belagavi, and Bengaluru.
             </p>
 
             <div className="space-y-2.5 text-xs text-muted-gray font-light pt-1">
               <a
-                href="tel:+919686909048"
+                href={BUSINESS_CONFIG.contact.phoneHref}
                 className="flex items-center gap-2.5 hover:text-gold-champagne transition group"
               >
                 <div className="w-7 h-7 rounded-md bg-white/5 text-gold-champagne flex items-center justify-center group-hover:bg-gold-champagne/20 transition">
                   <Phone size={13} />
                 </div>
-                <span>+91 96869 09048 <span className="text-[10px] text-gold-champagne/80 font-mono">(Direct Calling)</span></span>
+                <span>{BUSINESS_CONFIG.contact.phoneDisplay} <span className="text-[10px] text-gold-champagne/80 font-mono">(Direct Calling)</span></span>
               </a>
 
               <a
-                href="mailto:premmundargi135@gmail.com"
+                href={`mailto:${BUSINESS_CONFIG.contact.email}`}
                 className="flex items-center gap-2.5 hover:text-gold-champagne transition group break-all"
               >
                 <div className="w-7 h-7 rounded-md bg-white/5 text-gold-champagne flex items-center justify-center group-hover:bg-gold-champagne/20 transition">
                   <Mail size={13} />
                 </div>
-                <span>premmundargi135@gmail.com</span>
+                <span>{BUSINESS_CONFIG.contact.email}</span>
               </a>
 
               <div className="flex items-start gap-2.5">
@@ -117,8 +118,8 @@ export default function Footer() {
                   <MapPin size={13} />
                 </div>
                 <span>
-                  Aurevia Studio Vault, Gadag Main Road, Karnataka, India - 582101
-                  <span className="block text-[10px] text-muted-gray/70">Hubli • Dharwad • Gadag • Bangalore • Pan-India Courier</span>
+                  {BUSINESS_CONFIG.locations.primaryVault.fullAddress}
+                  <span className="block text-[10px] text-muted-gray/70">Gadag Vault • Hubballi • Dharwad • Belagavi • Bengaluru Dispatch</span>
                 </span>
               </div>
 
@@ -126,7 +127,7 @@ export default function Footer() {
                 <div className="w-7 h-7 rounded-md bg-white/5 text-gold-champagne flex items-center justify-center shrink-0">
                   <Clock size={13} />
                 </div>
-                <span>Mon – Sun: 7:00 AM – 10:00 PM IST</span>
+                <span>{BUSINESS_CONFIG.hours.shortSummary}</span>
               </div>
             </div>
 
@@ -136,6 +137,7 @@ export default function Footer() {
                 href={whatsappUrl}
                 target="_blank"
                 rel="noopener noreferrer"
+                onClick={() => trackSeoEvent("whatsapp_click", { location: "footer" })}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/20 text-xs font-medium transition"
               >
                 <MessageCircle size={14} />
@@ -158,43 +160,48 @@ export default function Footer() {
 
           {/* Column 2: Equipment Vault (3 cols) */}
           <div className="lg:col-span-3 space-y-3.5">
-            <h3 className="text-xs font-semibold text-gold-champagne uppercase font-mono tracking-wider">
+            <h2 className="text-xs font-semibold text-gold-champagne uppercase font-mono tracking-wider">
               Equipment Vault
-            </h3>
+            </h2>
             <ul className="space-y-2 text-xs text-muted-gray font-light">
               <li>
-                <Link href="/explore?category=dslr-cameras" className="hover:text-gold-champagne transition">
+                <Link href="/categories/dslr-cameras" className="hover:text-gold-champagne transition">
                   DSLR Camera Bodies
                 </Link>
               </li>
               <li>
-                <Link href="/explore?category=mirrorless-cameras" className="hover:text-gold-champagne transition">
+                <Link href="/categories/mirrorless-cameras" className="hover:text-gold-champagne transition">
                   Full-Frame Mirrorless
                 </Link>
               </li>
               <li>
-                <Link href="/explore?category=cinema-cameras" className="hover:text-gold-champagne transition">
+                <Link href="/categories/cinema-cameras" className="hover:text-gold-champagne transition">
                   Cinema Camera Systems
                 </Link>
               </li>
               <li>
-                <Link href="/explore?category=professional-lenses" className="hover:text-gold-champagne transition">
+                <Link href="/categories/professional-lenses" className="hover:text-gold-champagne transition">
                   L-Series &amp; Cine Prime Lenses
                 </Link>
               </li>
               <li>
-                <Link href="/explore?category=gimbals" className="hover:text-gold-champagne transition">
+                <Link href="/categories/gimbals" className="hover:text-gold-champagne transition">
                   Gimbals &amp; Stabilizers
                 </Link>
               </li>
               <li>
-                <Link href="/explore?category=lighting" className="hover:text-gold-champagne transition">
+                <Link href="/categories/lighting" className="hover:text-gold-champagne transition">
                   Studio &amp; Location Lighting
                 </Link>
               </li>
               <li>
-                <Link href="/explore?category=audio" className="hover:text-gold-champagne transition">
+                <Link href="/categories/audio" className="hover:text-gold-champagne transition">
                   Wireless Audio &amp; Mics
+                </Link>
+              </li>
+              <li>
+                <Link href="/categories" className="hover:text-gold-champagne transition">
+                  All Equipment Categories
                 </Link>
               </li>
               <li>
@@ -207,13 +214,23 @@ export default function Footer() {
 
           {/* Column 3: Production Packages & Tools (2 cols) */}
           <div className="lg:col-span-2 space-y-3.5">
-            <h3 className="text-xs font-semibold text-gold-champagne uppercase font-mono tracking-wider">
-              Filmmaker Tools
-            </h3>
+            <h2 className="text-xs font-semibold text-gold-champagne uppercase font-mono tracking-wider">
+              Filmmaker Tools &amp; Guides
+            </h2>
             <ul className="space-y-2 text-xs text-muted-gray font-light">
               <li>
                 <Link href="/packages" className="hover:text-gold-champagne transition">
                   Turnkey Shoot Packages
+                </Link>
+              </li>
+              <li>
+                <Link href="/guides" className="hover:text-gold-champagne transition">
+                  Camera Rental Guides
+                </Link>
+              </li>
+              <li>
+                <Link href="/locations" className="hover:text-gold-champagne transition">
+                  Karnataka Service Areas
                 </Link>
               </li>
               <li>
@@ -251,9 +268,9 @@ export default function Footer() {
 
           {/* Column 4: Client Care & Company (3 cols) */}
           <div className="lg:col-span-3 space-y-3.5">
-            <h3 className="text-xs font-semibold text-gold-champagne uppercase font-mono tracking-wider">
+            <h2 className="text-xs font-semibold text-gold-champagne uppercase font-mono tracking-wider">
               Client Care &amp; Trust
-            </h3>
+            </h2>
             <ul className="space-y-2 text-xs text-muted-gray font-light">
               <li>
                 <Link href="/rental-process" className="hover:text-gold-champagne transition">

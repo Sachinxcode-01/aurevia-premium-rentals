@@ -695,7 +695,7 @@ export default function PrivacyClient() {
                 Prem Mundargi — Founder &amp; Chief Data Protection Officer
               </p>
               <p className="text-[11px] text-muted-gray">
-                AUREVIA Premium Rentals Vault, Gadag Main Road, Karnataka, India - 582101
+                AUREVIA Studio Vault, Javalli Galli, Gadag Main Road, Gadag, Karnataka 582101, India
               </p>
               <p className="text-[11px] text-muted-gray">
                 Direct Contact Phone:{" "}

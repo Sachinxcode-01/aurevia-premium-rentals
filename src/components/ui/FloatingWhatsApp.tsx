@@ -3,6 +3,7 @@
 import React from "react";
 import { MessageCircle } from "lucide-react";
 import { motion } from "motion/react";
+import { trackSeoEvent } from "@/lib/seo/analytics";
 
 interface FloatingWhatsAppProps {
   phoneNumber?: string;
@@ -21,6 +22,7 @@ export default function FloatingWhatsApp({
         href={whatsappUrl}
         target="_blank"
         rel="noopener noreferrer"
+        onClick={() => trackSeoEvent("whatsapp_click", { location: "floating_widget" })}
         initial={{ opacity: 0, scale: 0.8 }}
         animate={{ opacity: 1, scale: 1 }}
         whileHover={{ scale: 1.08 }}

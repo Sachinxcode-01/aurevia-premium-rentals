@@ -1,22 +1,36 @@
-import { Metadata } from "next";
+import type { Metadata } from "next";
 import LicensesClient from "@/components/pages/LicensesClient";
+import StructuredData from "@/components/seo/StructuredData";
+import { buildMetadata } from "@/lib/seo/metadata";
+import { buildBreadcrumbSchema, buildWebPageSchema } from "@/lib/seo/structured-data";
 
-export const metadata: Metadata = {
-  title: "Open-Source Licences & Software Acknowledgements | AUREVIA",
-  description:
-    "Open-source software licenses, third-party component acknowledgements, and copyright notices for AUREVIA Premium Rentals.",
-  alternates: {
-    canonical: "https://aurevia-premium-rentals.vercel.app/licenses",
-  },
-  openGraph: {
-    title: "Open-Source Licences | AUREVIA Camera Rentals",
-    description: "Third-party software notices and open-source licenses powering AUREVIA.",
-    url: "https://aurevia-premium-rentals.vercel.app/licenses",
-    siteName: "AUREVIA Premium Rentals",
-    type: "website",
-  },
-};
+const PAGE_TITLE = "Open-Source Licences & Software Acknowledgements";
+const PAGE_DESCRIPTION =
+  "Open-source software licences, third-party library attributions, and copyright notices for the AUREVIA Premium Rentals platform.";
+
+export const metadata: Metadata = buildMetadata({
+  title: PAGE_TITLE,
+  description: PAGE_DESCRIPTION,
+  path: "/licenses",
+});
 
 export default function LicensesPage() {
-  return <LicensesClient />;
+  return (
+    <>
+      <StructuredData
+        nodes={[
+          buildWebPageSchema({
+            title: PAGE_TITLE,
+            description: PAGE_DESCRIPTION,
+            path: "/licenses",
+          }),
+          buildBreadcrumbSchema([
+            { name: "Home", path: "/" },
+            { name: "Open-Source Licences", path: "/licenses" },
+          ]),
+        ]}
+      />
+      <LicensesClient />
+    </>
+  );
 }

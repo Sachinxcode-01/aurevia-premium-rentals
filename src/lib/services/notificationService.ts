@@ -77,7 +77,7 @@ export class NotificationService {
           <tr style="border-bottom: 1px solid #222;"><td style="padding: 8px 0; color: #888;">Deposit Hold:</td><td style="padding: 8px 0; text-align: right; color: #fff;">${formattedDeposit}</td></tr>
         </table>
         <p style="font-size: 11px; color: #666; margin-top: 30px; border-top: 1px dashed #333; padding-top: 15px;">
-          AUREVIA Mumbai Flagship Hub • 24/7 Production Hot-swap Support
+          AUREVIA Studio Vault, Javalli Galli, Gadag Main Road, Gadag, Karnataka 582101, India • Mon – Sun, 07:00 AM – 10:00 PM IST
         </p>
       </div>
     `;

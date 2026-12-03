@@ -60,7 +60,7 @@ export default function SupportTab({
         <div>
           <div className="flex items-center gap-2 text-xs font-mono font-bold uppercase tracking-widest text-amber-400">
             <MessageCircle className="h-4 w-4" />
-            24/7 Cinematography Support Desk
+            AUREVIA Cinematography Support Desk (07:00 AM – 10:00 PM IST)
           </div>
           <h3 className="mt-1 text-base font-bold text-white">
             Dedicated Vault Assistance &amp; Tech Concierge
