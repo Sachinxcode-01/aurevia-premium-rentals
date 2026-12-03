@@ -31,6 +31,7 @@
 <br/>
 
 [📋 GitHub Repository](https://github.com/Sachinxcode-01/aurevia-premium-rentals) &nbsp;·&nbsp;
+[🎬 Launch Film](#product-launch-film) &nbsp;·&nbsp;
 [📖 Platform Architecture](#platform-architecture) &nbsp;·&nbsp;
 [🗄️ Database & User Details](#database-schema--user-details-deep-dive) &nbsp;·&nbsp;
 [🚀 Roadmap of Improvements](#platform-improvements--audit-roadmap) &nbsp;·&nbsp;
@@ -44,8 +45,9 @@
 ## Table of Contents
 
 1. [Executive Summary & Vision](#executive-summary--vision)
-2. [Platform Architecture](#platform-architecture)
-3. [Key Production Features](#key-production-features)
+2. [Product Launch Film](#product-launch-film)
+3. [Platform Architecture](#platform-architecture)
+4. [Key Production Features](#key-production-features)
    - [Supabase SSR Auth & Production Google OAuth](#1-supabase-ssr-auth--production-google-oauth)
    - [Realtime Viral Referral & Rewards System](#2-realtime-viral-referral--rewards-system)
    - [Interactive 3D Camera & Optics Showroom](#3-interactive-3d-camera--optics-showroom)
@@ -53,27 +55,27 @@
    - [Pelican Flight-Case Dispatch & Inspection Terminal](#5-pelican-flight-case-dispatch--inspection-terminal)
    - [Operational Admin Command Center](#6-operational-admin-command-center)
    - [Double-Booking Concurrency Protection](#7-double-booking-concurrency-protection)
-4. [Database Schema & User Details Deep-Dive](#database-schema--user-details-deep-dive)
+5. [Database Schema & User Details Deep-Dive](#database-schema--user-details-deep-dive)
    - [Entity Relationship Diagram](#entity-relationship-diagram)
    - [User Details & Profiles Architecture](#user-details--profiles-architecture)
    - [Identity Verification & KYC Engine](#identity-verification--kyc-engine)
    - [Fleet Inventory & Unit-Level Tracking](#fleet-inventory--unit-level-tracking)
    - [Reservation & Payment Lifecycle](#reservation--payment-lifecycle)
-5. [Platform Improvements & Audit Roadmap](#platform-improvements--audit-roadmap)
+6. [Platform Improvements & Audit Roadmap](#platform-improvements--audit-roadmap)
    - [User Details & Profile Enhancements](#1-user-details--profile-enhancements)
    - [Database & Schema Hardening](#2-database--schema-hardening)
    - [Equipment & Fleet Operations](#3-equipment--fleet-operations)
    - [Customer Checkout & Financials](#4-customer-checkout--financials)
    - [Real-Time Customer Engagement](#5-real-time-customer-engagement)
-6. [Technology Stack](#technology-stack)
-7. [Repository File Structure](#repository-file-structure)
-8. [API Endpoints Reference](#api-endpoints-reference)
-9. [Environment Variables](#environment-variables)
-10. [Installation & Local Development](#installation--local-development)
-11. [Verification & Production Build](#verification--production-build)
-12. [Security & Concurrency Protections](#security--concurrency-protections)
-13. [Camera Rentals & Concierge Contact](#camera-rentals--concierge-contact)
-14. [Founders & Credits](#founders--credits)
+7. [Technology Stack](#technology-stack)
+8. [Repository File Structure](#repository-file-structure)
+9. [API Endpoints Reference](#api-endpoints-reference)
+10. [Environment Variables](#environment-variables)
+11. [Installation & Local Development](#installation--local-development)
+12. [Verification & Production Build](#verification--production-build)
+13. [Security & Concurrency Protections](#security--concurrency-protections)
+14. [Camera Rentals & Concierge Contact](#camera-rentals--concierge-contact)
+15. [Founders & Credits](#founders--credits)
 
 ---
 
@@ -87,6 +89,31 @@ High-end film equipment (such as full-frame 8K mirrorless bodies, anamorphic pri
 - **Zero Double-Booking Guarantee**: Database-level transactional row locks (`FOR UPDATE SKIP LOCKED`) allocating physical inventory units by serial number.
 - **Flight-Case Inspection Terminal**: Complete dispatch and return checklist with sensor cleanliness certification, barcode tracking, and damage penalty assessment.
 - **Integrated Identity & Trust**: Strict KYC verification, Google OAuth with PKCE security, and customer privilege isolation.
+
+---
+
+## Product Launch Film
+
+<div align="center">
+
+<a href="public/readme/aurevia-launch.mp4" title="Watch AUREVIA Launch Film (1080p MP4 · 20s)">
+  <img src="public/readme/aurevia-launch.jpg" alt="AUREVIA Launch Film — 8K Cinema Rigs. Zero Deposit." width="100%" />
+</a>
+
+<br/>
+
+**[▶ Watch Launch Film (1080p MP4 · 20s)](public/readme/aurevia-launch.mp4)**
+
+*8K cinema bodies, collimated RF glass, and cleanroom-certified Pelican flight cases — inspect optics in 3D, build your rig, and lock serial-verified gear in minutes with zero deposit.*
+
+</div>
+
+| Segment | Showcase Focus |
+|---|---|
+| **01 · Cinema Vault** | Canon EOS R5 + RF 24-70mm f/2.8L studio reveal (`45MP · 8K RAW · IBIS`) |
+| **02 · Live Storefront** | Editorial gear showcase with instant body & spec switching |
+| **03 · Optics & Rig Builder** | Interactive 3D sensor/ray-path callouts with live weight & power telemetry |
+| **04 · Serial-Locked Dispatch** | `FOR UPDATE SKIP LOCKED` unit allocation & 7-point Pelican cleanroom checklist |
 
 ---
 
